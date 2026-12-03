@@ -1,0 +1,428 @@
+// Page wiring: the toolbar, dialogs, status line, clock, saved game, and
+// settings. The rules live in js/games/, the move history in js/engine.js,
+// and the drawing and input in js/board.js.
+
+import { GAMES, gameById } from './games/index.js';
+import { Session } from './engine.js';
+import { Board } from './board.js';
+import * as stats from './stats.js';
+import { WINNABLE } from './winnable.js';
+import { randomSeed, cardName, MAX_SEED } from './cards.js';
+
+const SAVE_KEY = 'cardgames.current.v1';
+const SETTINGS_KEY = 'cardgames.settings.v1';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const STEP_MS = 110; // pause between automatic moves, so each one shows
+
+const $ = (id) => document.getElementById(id);
+
+const settings = {
+  game: GAMES[0].id,
+  autoFoundation: true,
+  winnableOnly: false,
+  ...readJSON(SETTINGS_KEY),
+};
+
+let session = null;
+let counted = false; // the deal has had its first move and counts as played
+let busy = false; // an animation is running
+let deadReported = false; // the dead-game dialog has shown for this dead end
+const clock = { ms: 0, since: null, paused: false };
+
+const board = new Board($('board'), {
+  canLift: (p, i) => !session.isWon && session.game.canLift(session.state, p, i),
+  canDrop: (from, index, to) => session.canDrop(from, index, to),
+  busy: () => busy,
+  onMove: (move) => play(move),
+  onStock: () => dealFromStock(),
+  onAutoMove: (p, i) => autoMove(p, i),
+  announce: (text) => say(text),
+});
+
+// ----- Starting and ending deals ------------------------------------------------
+
+function start(gameId, seed) {
+  abandon();
+  const game = gameById(gameId) ?? GAMES[0];
+  settings.game = game.id;
+  saveSettings();
+  session = new Session(game, seed, { autoFoundation: settings.autoFoundation });
+  counted = false;
+  deadReported = false;
+  clock.ms = 0;
+  clock.since = null;
+  board.setGame(game, session.state);
+  showGame();
+  save();
+  say(`${game.name}, deal ${seed}.`);
+}
+
+function newSeed(game) {
+  const list = WINNABLE[game.id];
+  if (settings.winnableOnly && list?.length) return list[Math.floor(Math.random() * list.length)];
+  return randomSeed();
+}
+
+// The current deal ends without a win. It counts as a loss only if it was
+// played.
+function abandon() {
+  if (session && counted && !session.isWon) stats.recordLoss(session.game.id, { score: session.score });
+  counted = false;
+}
+
+function resume() {
+  const data = readJSON(SAVE_KEY);
+  const game = data && gameById(data.game);
+  const restored = game && Session.fromJSON(game, data, { autoFoundation: settings.autoFoundation });
+  if (!restored) {
+    const g = gameById(settings.game) ?? GAMES[0];
+    start(g.id, newSeed(g));
+    return;
+  }
+  session = restored;
+  counted = Boolean(data.counted);
+  clock.ms = data.ms ?? 0;
+  clock.since = counted && !session.isWon ? performance.now() : null;
+  board.setGame(game, session.state);
+  showGame();
+}
+
+// ----- Moves ----------------------------------------------------------------------
+
+async function play(move) {
+  if (busy) return;
+  const before = session.state;
+  const states = session.play(move);
+  if (!states) {
+    say("That move isn't allowed.");
+    board.render(session.state);
+    return;
+  }
+  if (!counted) {
+    counted = true;
+    stats.recordStart(session.game.id);
+    clock.since = performance.now();
+  }
+  say(describeMove(before, move, states.length - 1));
+  await animate(states);
+  afterChange();
+}
+
+function dealFromStock() {
+  const p = session.game.stock;
+  if (p === null) return;
+  const n = session.state.piles[p].cards.length;
+  if (n === 0) {
+    say('The stock is empty. This game has no redeal.');
+    return;
+  }
+  play({ from: p, index: n - 1, to: session.game.waste });
+}
+
+function autoMove(p, index) {
+  const move = session.preferredMove(p, index);
+  if (move) play(move);
+  else say('Those cards have nowhere to go.');
+}
+
+async function animate(states) {
+  busy = true;
+  const pause = reducedMotion.matches ? 0 : STEP_MS;
+  for (const [i, state] of states.entries()) {
+    if (i > 0 && pause) await new Promise((r) => setTimeout(r, pause));
+    board.render(state);
+  }
+  busy = false;
+}
+
+function undo() {
+  if (busy || session.isWon || !session.undo()) return;
+  board.render(session.state);
+  say('Undone.');
+  afterChange();
+}
+
+function redo() {
+  if (busy || !session.redo()) return;
+  board.render(session.state);
+  say('Redone.');
+  afterChange();
+}
+
+function hint() {
+  if (busy) return;
+  if (session.isWon) {
+    say('You have won this deal.');
+    return;
+  }
+  const dead = session.deadReason();
+  if (dead) {
+    say(`${dead} Undo, or start a new deal.`);
+    return;
+  }
+  const move = session.hint();
+  if (!move) {
+    say('No move improves the position. Try a move of your own, or undo.');
+    return;
+  }
+  const { game, state } = session;
+  if (move.from === game.stock) {
+    board.showPileHint(game.stock);
+    say('Deal a card from the stock.');
+    return;
+  }
+  board.showHint(move);
+  const cards = state.piles[move.from].cards.slice(move.index);
+  const what = cards.length === 1 ? `the ${cardName(cards[0])}` : `the ${cardName(cards[0])} and the cards on it`;
+  say(`Move ${what} to ${game.pileName(move.to)}.`);
+}
+
+function afterChange() {
+  if (session.isWon) {
+    stopClock();
+    stats.recordWin(session.game.id, { score: session.score, ms: clock.ms });
+    save();
+    showStatus();
+    $('won-summary').textContent =
+      `Score ${session.score} of ${session.game.maxScore}, in ${plural(session.moveCount, 'move')} and ${formatTime(clock.ms)}.`;
+    $('won-dialog').showModal();
+    return;
+  }
+  save();
+  showStatus();
+  checkDead();
+}
+
+// Tell the player once when the game can't go any further. After an undo
+// that brings it back to life, the next dead end is reported again.
+function checkDead() {
+  const reason = session.deadReason();
+  if (!reason) {
+    deadReported = false;
+    return;
+  }
+  say(`${reason} Undo, or start a new deal.`);
+  if (deadReported) return;
+  deadReported = true;
+  $('dead-reason').textContent = reason;
+  $('dead-dialog').showModal();
+}
+
+function describeMove(before, move, autoCount) {
+  const { game } = session;
+  if (move.from === game.stock) return `Dealt the ${cardName(before.piles[move.from].cards.at(-1))}.`;
+  const cards = before.piles[move.from].cards.slice(move.index);
+  const what = cards.length === 1 ? cardName(cards[0]) : `${cards.length} cards from the ${cardName(cards[0])}`;
+  const auto = autoCount > 0 ? ` ${plural(autoCount, 'card')} moved to the foundations.` : '';
+  return `Moved ${what} to ${game.pileName(move.to)}.${auto}`;
+}
+
+// ----- Status line and clock ---------------------------------------------------------
+
+function showGame() {
+  const { game } = session;
+  $('game-select').value = game.id;
+  document.title = `${game.name} – Solitaire`;
+  $('table-title').textContent = game.name;
+  $('rules-title').textContent = game.name;
+  $('rules-summary').textContent = game.help.summary;
+  $('rules-sections').replaceChildren(
+    ...game.help.sections.flatMap(([term, text]) => [el('dt', term), el('dd', text)]),
+  );
+  showStatus();
+}
+
+function showStatus() {
+  $('deal-number').textContent = `Deal ${session.seed}`;
+  $('score').textContent = `Score ${session.score} of ${session.game.maxScore}`;
+  $('moves').textContent = plural(session.moveCount, 'move');
+  $('undo').disabled = session.steps.length === 0 || session.isWon;
+  $('redo').disabled = session.redoSteps.length === 0;
+  $('restart').disabled = session.steps.length === 0;
+  showClock();
+}
+
+function elapsed() {
+  return clock.ms + (clock.since === null ? 0 : performance.now() - clock.since);
+}
+
+function stopClock() {
+  clock.ms = elapsed();
+  clock.since = null;
+}
+
+function showClock() {
+  $('clock').textContent = formatTime(elapsed());
+}
+
+// The clock stops while the page is hidden.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (clock.since !== null) {
+      stopClock();
+      clock.paused = true;
+    }
+    save();
+  } else if (clock.paused) {
+    clock.paused = false;
+    clock.since = performance.now();
+  }
+});
+setInterval(showClock, 1000);
+
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+let sayTimer = 0;
+function say(text) {
+  const msg = $('message');
+  msg.textContent = text;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => {
+    msg.textContent = '';
+  }, 6000);
+}
+
+// ----- Saving ------------------------------------------------------------------------
+
+function save() {
+  const data = { ...session.toJSON(), counted, ms: elapsed() };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+}
+
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+function readJSON(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+// ----- Toolbar, dialogs, and keys ----------------------------------------------------
+
+function setUp() {
+  $('game-select').replaceChildren(...GAMES.map((g) => Object.assign(el('option', g.name), { value: g.id })));
+  $('game-select').addEventListener('change', (e) => {
+    const game = gameById(e.target.value);
+    start(game.id, newSeed(game));
+  });
+  $('new-deal').addEventListener('click', () => start(session.game.id, newSeed(session.game)));
+  $('restart').addEventListener('click', () => start(session.game.id, session.seed));
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+  $('hint').addEventListener('click', hint);
+
+  const auto = $('auto-foundation');
+  const winnable = $('winnable-only');
+  auto.checked = settings.autoFoundation;
+  winnable.checked = settings.winnableOnly;
+  auto.addEventListener('change', async () => {
+    settings.autoFoundation = auto.checked;
+    session.autoFoundation = auto.checked;
+    saveSettings();
+    // Turned on mid-game: make the moves that are now due.
+    const states = auto.checked ? session.settle() : null;
+    if (states) {
+      await animate(states);
+      afterChange();
+    }
+  });
+  winnable.addEventListener('change', () => {
+    settings.winnableOnly = winnable.checked;
+    saveSettings();
+  });
+
+  // The invoker buttons fire `command` on the dialog before it opens.
+  $('stats-dialog').addEventListener('command', (e) => {
+    if (e.command === 'show-modal') fillStats();
+  });
+  $('reset-dialog').addEventListener('close', (e) => {
+    if (e.target.returnValue === 'reset') {
+      stats.reset();
+      fillStats();
+    }
+    e.target.returnValue = '';
+  });
+
+  $('deal-dialog').addEventListener('command', (e) => {
+    if (e.command === 'show-modal') $('deal-input').value = session.seed;
+  });
+  $('deal-dialog').addEventListener('close', (e) => {
+    const dialog = e.target;
+    if (dialog.returnValue === 'play') {
+      const seed = Number($('deal-input').value);
+      if (Number.isInteger(seed) && seed >= 1 && seed <= MAX_SEED) start(session.game.id, seed);
+    }
+    dialog.returnValue = '';
+  });
+
+  $('dead-dialog').addEventListener('close', (e) => {
+    const choice = e.target.returnValue;
+    e.target.returnValue = '';
+    if (choice === 'undo') undo();
+    else if (choice === 'new') start(session.game.id, newSeed(session.game));
+  });
+
+  $('won-dialog').addEventListener('close', (e) => {
+    if (e.target.returnValue === 'new') start(session.game.id, newSeed(session.game));
+    e.target.returnValue = '';
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (e.target.closest('input, select, textarea')) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.toLowerCase();
+    if (mod && key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    } else if (mod && key === 'y') {
+      e.preventDefault();
+      redo();
+    } else if (!mod && !e.altKey) {
+      if (key === 'h') hint();
+      else if (key === 'n') start(session.game.id, newSeed(session.game));
+      else if (key === 'd') dealFromStock();
+      else return;
+      e.preventDefault();
+    }
+  });
+}
+
+function fillStats() {
+  const rows = GAMES.map((g) => {
+    const s = stats.get(g.id);
+    const rate = s.played ? `${Math.round((100 * s.won) / s.played)}%` : '–';
+    const fastest = s.fastestMs === null ? '–' : formatTime(s.fastestMs);
+    const tr = el('tr');
+    tr.append(
+      Object.assign(el('th', g.name), { scope: 'row' }),
+      ...[s.played, s.won, rate, s.streak, s.bestStreak, s.bestScore, fastest].map((v) => el('td', String(v))),
+    );
+    return tr;
+  });
+  $('stats-table').tBodies[0].replaceChildren(...rows);
+}
+
+function el(tag, text) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+setUp();
+resume();

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Solitaire</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <label class="game-pick">
+      <span class="visually-hidden">Game</span>
+      <select id="game-select"></select>
+    </label>
+
+    <div class="actions" role="toolbar" aria-label="Play">
+      <button type="button" id="new-deal" aria-keyshortcuts="N">New deal</button>
+      <button type="button" id="restart">Restart</button>
+      <button type="button" id="undo" aria-keyshortcuts="Meta+Z Control+Z">Undo</button>
+      <button type="button" id="redo" aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z">Redo</button>
+      <button type="button" id="hint" aria-keyshortcuts="H">Hint</button>
+    </div>
+
+    <div class="more" role="toolbar" aria-label="More">
+      <button type="button" command="show-modal" commandfor="deal-dialog">Choose deal</button>
+      <button type="button" command="show-modal" commandfor="stats-dialog">Statistics</button>
+      <button type="button" command="show-modal" commandfor="settings-dialog">Settings</button>
+      <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
+    </div>
+  </header>
+
+  <main class="table">
+    <h1 class="visually-hidden" id="table-title">Solitaire</h1>
+    <div id="board" class="board" role="group" aria-labelledby="table-title"></div>
+  </main>
+
+  <footer class="status">
+    <span id="deal-number"></span>
+    <span id="score"></span>
+    <span id="moves"></span>
+    <span id="clock"></span>
+    <p id="message" class="message" aria-live="polite"></p>
+  </footer>
+
+  <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-title">
+    <h1 id="rules-title"></h1>
+    <p id="rules-summary"></p>
+    <dl id="rules-sections"></dl>
+    <h2>Controls</h2>
+    <dl>
+      <dt>Move cards</dt>
+      <dd>Drag them. Or click the cards to move, then click where they go.</dd>
+      <dt>Send cards to their best place</dt>
+      <dd>Double-click them.</dd>
+      <dt>Keyboard</dt>
+      <dd>Tab or the arrow keys move between piles. Enter picks up the top card; press it again to take one more card. Enter on another pile moves the cards there. A sends the cards to their best place. Escape drops the selection.</dd>
+      <dt>Shortcuts</dt>
+      <dd><kbd>⌘Z</kbd> undo, <kbd>⇧⌘Z</kbd> redo, <kbd>H</kbd> hint, <kbd>N</kbd> new deal, <kbd>D</kbd> deal from the stock.</dd>
+    </dl>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+
+  <dialog id="stats-dialog" closedby="any" aria-labelledby="stats-title">
+    <h1 id="stats-title">Statistics</h1>
+    <table id="stats-table">
+      <thead>
+        <tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Streak</th><th scope="col">Best streak</th><th scope="col">Best score</th><th scope="col">Fastest win</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="dialog-buttons">
+      <button type="button" command="show-modal" commandfor="reset-dialog">Reset statistics</button>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h1 id="reset-title">Reset all statistics?</h1>
+    <p>This clears the numbers for every game. You can't undo it.</p>
+    <form method="dialog" class="dialog-buttons">
+      <button value="reset">Reset</button>
+      <button value="" autofocus>Keep statistics</button>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <h1 id="settings-title">Settings</h1>
+    <label class="check">
+      <input type="checkbox" id="auto-foundation">
+      <span>Move cards to the foundations automatically when no other card could need them</span>
+    </label>
+    <label class="check">
+      <input type="checkbox" id="winnable-only">
+      <span>Winnable deals only. New deals come from a list the solver has proved can be won. Choose deal and Restart still play any deal.</span>
+    </label>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+
+  <dialog id="deal-dialog" closedby="any" aria-labelledby="deal-title">
+    <h1 id="deal-title">Choose deal</h1>
+    <form method="dialog" id="deal-form">
+      <label for="deal-input">Deal number</label>
+      <input id="deal-input" name="deal" type="number" inputmode="numeric" min="1" max="99999999" required autofocus>
+      <p class="note">The same number always deals the same cards.</p>
+      <div class="dialog-buttons">
+        <button value="play">Play deal</button>
+        <button value="" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dead-dialog" aria-labelledby="dead-title">
+    <h1 id="dead-title">No way forward</h1>
+    <p id="dead-reason"></p>
+    <form method="dialog" class="dialog-buttons">
+      <button value="undo">Undo</button>
+      <button value="new" autofocus>New deal</button>
+      <button value="">Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="won-dialog" aria-labelledby="won-title">
+    <h1 id="won-title">You won</h1>
+    <p id="won-summary"></p>
+    <form method="dialog" class="dialog-buttons">
+      <button value="new" autofocus>New deal</button>
+      <button value="">Close</button>
+    </form>
+  </dialog>
+</body>
+</html>
