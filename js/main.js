@@ -123,14 +123,13 @@ async function play(move) {
 }
 
 function dealFromStock() {
-  const p = session.game.stock;
-  if (p === null) return;
-  const n = session.state.piles[p].cards.length;
-  if (n === 0) {
-    say('The stock is empty. This game has no redeal.');
-    return;
-  }
-  play({ from: p, index: n - 1, to: session.game.waste });
+  const { game, state } = session;
+  if (game.stock === null) return;
+  const move = game.stockMove(state);
+  if (move) play(move);
+  else if (game.redeals === 0) say('The stock is empty. This game has no redeal.');
+  else if (state.piles[game.waste].cards.length === 0) say('The stock and the waste are empty.');
+  else say('The stock is empty, and no redeals are left.');
 }
 
 function autoMove(p, index) {
@@ -187,9 +186,14 @@ function hint() {
     return;
   }
   const { game, state } = session;
+  if (move.to === game.stock) {
+    board.showPileHint(game.stock);
+    say('Turn the waste over to make a new stock.');
+    return;
+  }
   if (move.from === game.stock) {
     board.showPileHint(game.stock);
-    say('Deal a card from the stock.');
+    say('Deal from the stock.');
     return;
   }
   board.showHint(move);
@@ -231,11 +235,24 @@ function checkDead() {
 
 function describeMove(before, move, autoCount) {
   const { game } = session;
-  if (move.from === game.stock) return `Dealt the ${cardName(before.piles[move.from].cards.at(-1))}.`;
+  const auto = autoCount > 0 ? ` ${plural(autoCount, 'card')} moved to the foundations.` : '';
+  if (move.to === game.stock) return redealText(game, session.state);
+  if (move.from === game.stock) {
+    const dealt = before.piles[move.from].cards.slice(move.index);
+    // The top card of the stock lands lowest, so the card now on top of the
+    // waste is the lowest one dealt.
+    if (dealt.length === 1) return `Dealt the ${cardName(dealt[0])}.${auto}`;
+    return `Dealt ${dealt.length} cards. The ${cardName(dealt[0])} is on top.${auto}`;
+  }
   const cards = before.piles[move.from].cards.slice(move.index);
   const what = cards.length === 1 ? cardName(cards[0]) : `${cards.length} cards from the ${cardName(cards[0])}`;
-  const auto = autoCount > 0 ? ` ${plural(autoCount, 'card')} moved to the foundations.` : '';
   return `Moved ${what} to ${game.pileName(move.to)}.${auto}`;
+}
+
+function redealText(game, state) {
+  if (game.redeals === Infinity) return 'Turned the waste over to make a new stock.';
+  const left = game.redeals - state.redeals;
+  return `Turned the waste over to make a new stock. ${left === 0 ? 'No' : left} ${left === 1 ? 'redeal is' : 'redeals are'} left.`;
 }
 
 // ----- Status line and clock ---------------------------------------------------------

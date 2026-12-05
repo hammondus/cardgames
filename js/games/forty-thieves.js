@@ -10,9 +10,11 @@ import {
   shuffledDeck, pile, moveCards, isRun, top, isEmpty,
   suit, rank, face, faceChar,
 } from '../cards.js';
+import { stockMove } from './common.js';
 
 const STOCK = 0;
 const WASTE = 1;
+const STOCK_RULES = { stock: STOCK, waste: WASTE, count: 1, redeals: 0 };
 const FOUNDATIONS = [2, 3, 4, 5, 6, 7, 8, 9];
 const TABLEAU = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 
@@ -263,7 +265,7 @@ const help = {
     ['Foundations', 'Eight piles at the top right. Build each up in one suit, from ace to king.'],
     ['Tableau', 'Ten piles of four face-up cards. Build down in the same suit. Any card can go into an empty pile.'],
     ['Moving cards', 'Move one card at a time. If enough tableau piles are empty to move a same-suit run one card at a time, you can move the run in one go. A run can also go straight to a foundation.'],
-    ['Stock and waste', 'Click the stock to turn one card onto the waste. Only the top card of the waste can move. The stock is dealt once, with no redeal.'],
+    ['Stock and waste', 'Tap or click the stock to turn one card onto the waste. Only the top card of the waste can move. The stock is dealt once, with no redeal.'],
     ['Scoring', 'Each card on a foundation scores 5. Each complete foundation scores 60 more. The maximum is 1000.'],
     ['Strategy', 'Empty a tableau pile early and keep it for as long as you can. Weigh each empty pile against low cards you would bury in the waste.'],
   ],
@@ -276,6 +278,8 @@ export default {
   maxScore: 1000,
   stock: STOCK,
   waste: WASTE,
+  redeals: 0,
+  stockMove: (state) => stockMove(state, STOCK_RULES),
   layout: {
     width: 11,
     rows: 2,

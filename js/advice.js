@@ -2,6 +2,8 @@
 // can see: neither deals from the stock nor looks at a face-down card.
 //
 // A game supplies:
+//   stockMove(state)         if it has a stock: the deal or redeal a tap on
+//                            the stock makes, or null
 //   progress(state)          a number that grows as the position improves
 //   isProgressMove(state, m) true for a move that gets the game somewhere
 //   stuckText                what to say when no series of moves gets anywhere
@@ -20,13 +22,16 @@ function settle(game, state) {
   return state;
 }
 
-// Legal moves worth considering: no stock deals (they reveal a hidden card),
-// no pointless moves, and one representative of each set of interchangeable
-// empty piles.
+// A deal or a redeal. Only the stock fallback in `hint` suggests one: a deal
+// reveals a hidden card, and a redeal leads to the next deal.
+export const isStockMove = (game, m) => m.from === game.stock || m.to === game.stock;
+
+// Legal moves worth considering: no stock moves, no pointless moves, and one
+// representative of each set of interchangeable empty piles.
 function candidates(game, state) {
   const firstEmpty = new Map();
   return game.legalMoves(state).filter((m) => {
-    if (m.from === game.stock || game.isPointless(state, m)) return false;
+    if (isStockMove(game, m) || game.isPointless(state, m)) return false;
     if (state.piles[m.to].cards.length > 0) return true;
     const kind = game.layout.piles[m.to].kind;
     if (!firstEmpty.has(kind)) firstEmpty.set(kind, m.to);
@@ -53,8 +58,9 @@ function apply(game, state, m) {
 // Two moves, because some good moves cost something first: moving a card
 // into an empty pile loses the pile but can free a card for a foundation.
 // `visited` holds the keys of positions already reached in this deal. A hint
-// never leads back to one, so following the hints can't go round in circles. After a move that turns a card over, there is no second move:
-// choosing it would need the card the player hasn't seen.
+// never leads back to one, so following the hints can't go round in circles.
+// After a move that turns a card over, there is no second move: choosing it
+// would need the card the player hasn't seen.
 export function hint(game, state, visited = new Set()) {
   if (game.isWon(state)) return null;
   const base = game.progress(state);
@@ -86,9 +92,16 @@ export function hint(game, state, visited = new Set()) {
   // can't be taken back in a real game.
   const far = pathToProgress(game, state, SEARCH_NODES, visited);
   if (far.path) return { move: far.path[0], then: null };
-  const stock = game.stock === null ? [] : state.piles[game.stock].cards;
-  if (stock.length > 0) return { move: { from: game.stock, index: stock.length - 1, to: game.waste }, then: null };
-  return null;
+  // A stock move back to a position already reached means a full pass
+  // through the stock changed nothing. With unlimited redeals, hinting it
+  // again would go round the stock for ever. Both forms of the position are
+  // checked, because the session stores it without automatic moves when the
+  // player has turned them off.
+  const deal = game.stockMove?.(state);
+  if (!deal) return null;
+  const dealt = game.move(state, deal);
+  if (visited.has(game.key(dealt)) || visited.has(game.key(settle(game, dealt)))) return null;
+  return { move: deal, then: null };
 }
 
 // Search outward from `state`, breadth first, for the shortest series of
@@ -106,13 +119,25 @@ function pathToProgress(game, state, budget = SEARCH_NODES, visited = new Set())
     const next = [];
     for (const { state: s, path } of frontier) {
       for (const m of game.legalMoves(s)) {
-        if (m.from === game.stock) continue;
+        if (isStockMove(game, m)) continue;
         moves++;
-        if (game.isProgressMove(s, m)) return { path: [...path, m] };
         // A whole pile into an empty pile gives the same position back.
         if (m.index === 0 && s.piles[m.to].cards.length === 0 && game.layout.piles[m.from].kind === 'tableau') continue;
-        const t = game.move(s, m);
+        // Positions are compared after the automatic moves, as the session
+        // stores them. Otherwise a card taken down from a foundation, which
+        // the automatic moves put straight back, looks like a new position.
+        const moved = game.move(s, m);
+        const t = turnsCardOver(game, s, moved) ? moved : settle(game, moved);
         const k = game.key(t);
+        // settle returns its argument when no automatic move runs. An
+        // automatic move is a foundation move, so it is progress too.
+        if (game.isProgressMove(s, m) || t !== moved) {
+          // Progress back to a position already reached in this deal is no
+          // way forward. In Baker's Dozen, a card can come down from a
+          // foundation and go up again.
+          if (!visited.has(k)) return { path: [...path, m] };
+          continue;
+        }
         if (seen.has(k)) continue;
         if (seen.size >= budget) return { unknown: true };
         seen.add(k);
@@ -126,15 +151,15 @@ function pathToProgress(game, state, budget = SEARCH_NODES, visited = new Set())
 
 // Why the game can't move forward any more, or null if it can (or might).
 //
-// A game's quick rule goes first. Otherwise, while the stock has cards, the
-// game can always go on. Then the search tries every series of moves. If it
+// A game's quick rule goes first. Otherwise, while the stock can deal or
+// redeal, the game can always go on. Then the search tries every series of moves. If it
 // runs out of budget, the answer is null: the page says a game is dead only
 // when it has proved it.
 export function deadReason(game, state) {
   if (game.isWon(state)) return null;
   const quick = game.deadReason?.(state);
   if (quick) return quick;
-  if (game.stock !== null && state.piles[game.stock].cards.length > 0) return null;
+  if (game.stockMove?.(state)) return null;
   const r = pathToProgress(game, state);
   if (!r.dead) return null;
   return r.noMoves ? 'There are no moves left.' : game.stuckText;

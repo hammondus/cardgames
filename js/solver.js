@@ -6,6 +6,10 @@
 // winnable deals. A run that hits its node budget answers "unknown", and
 // only "won" answers make the list.
 
+// A move from a game's solverMoves can carry `steps`: a series of moves the
+// solver makes as one, such as deals from the stock and then a play from the
+// waste. The solution lists the steps, so it replays move by move.
+//
 // A game can split the search into plans. Diamond Mine uses one plan per
 // choice of first diamond, which the player makes once and never revisits.
 // Plans share one node budget.
@@ -57,10 +61,14 @@ function search(game, start, plan, budget) {
     }
     const m = frame.moves[frame.next++];
     path.length = frame.mark;
-    path.push(m);
+    let state = frame.state;
+    for (const step of m.steps ?? [m]) {
+      path.push(step);
+      state = game.move(state, step);
+    }
     // The mark goes after the automatic moves, so they stay in the path while
     // this position's children are tried.
-    const state = settle(game.move(frame.state, m));
+    state = settle(state);
     stack.push({ state, moves: null, next: 0, mark: path.length });
   }
   return { result: 'lost' };

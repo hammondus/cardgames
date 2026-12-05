@@ -57,8 +57,9 @@ icons: ## render the PNG icons from icons/icon.svg (macOS)
 clean: ## remove build output
 	rm -rf $(BIN) $(DIST)
 
-# Regenerates js/winnable.js. It takes several minutes: most of the time is
-# spent on Forty Thieves deals the solver can't settle within its budget.
+# Regenerates js/winnable.js. It takes about 30 minutes, most of it on Klondike
+# with no redeal, Forty Thieves, and Baker's Dozen deals the solver can't settle
+# within its budget.
 # Arguments: deals per game, then the solver's node budget per deal.
 winnable: ## rebuild the list of proven-winnable deals
 	node tools/find-winnable.js 200 20000

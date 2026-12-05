@@ -1,4 +1,6 @@
-// Rule tests for both games, the session, and the solver.
+// Rule tests for Diamond Mine and Forty Thieves, and tests that run on every
+// game: legal moves, the session, the solver, and hints. Each other game has
+// its own file of rule tests.
 // Run with `make test` (node --test). No dependencies.
 
 import { test } from 'node:test';
@@ -7,6 +9,7 @@ import assert from 'node:assert/strict';
 import { shuffledDeck, pile, CLUBS, DIAMONDS, HEARTS, SPADES } from '../js/cards.js';
 import fortyThieves from '../js/games/forty-thieves.js';
 import diamondMine from '../js/games/diamond-mine.js';
+import { GAMES } from '../js/games/index.js';
 import { Session } from '../js/engine.js';
 import { solve } from '../js/solver.js';
 
@@ -22,7 +25,7 @@ test('a seed always deals the same shuffled deck', () => {
 
 // Play random legal moves and, at every position, check that legalMoves
 // lists exactly the moves canDrop accepts.
-for (const game of [fortyThieves, diamondMine]) {
+for (const game of GAMES) {
   test(`${game.name}: legalMoves agrees with canDrop`, () => {
     for (let seed = 1; seed <= 15; seed++) {
       let state = game.deal(seed);
@@ -226,8 +229,16 @@ test('Session: a saved game with an illegal move does not load', () => {
   assert.equal(Session.fromJSON(diamondMine, data), null);
 });
 
-for (const [game, seed] of [[diamondMine, 6], [fortyThieves, 8]]) {
+// A deal per game that the solver wins within the budget below.
+const SOLVABLE = {
+  'bakers-dozen': 3, canfield: 2, 'diamond-mine': 6, 'forty-thieves': 8, freecell: 1, golf: 17,
+  klondike: 1, 'klondike-deal-three': 1, 'klondike-no-redeal': 3, 'klondike-unlimited': 1, yukon: 4,
+};
+
+for (const game of GAMES) {
+  const seed = SOLVABLE[game.id];
   test(`${game.name}: the solver's solution replays to a win`, () => {
+    assert.ok(seed, `add a solvable deal for ${game.id} to SOLVABLE`);
     const r = solve(game, game.deal(seed), { maxNodes: 50_000 });
     assert.equal(r.result, 'won');
     let state = game.deal(seed);
@@ -287,7 +298,7 @@ test('Forty Thieves: with the stock empty, the search proves a dead end', () => 
   assert.deepEqual(session.hint(), { from: 10, index: 1, to: 19 });
 });
 
-for (const game of [diamondMine, fortyThieves]) {
+for (const game of GAMES) {
   test(`${game.name}: following the hints never repeats a position`, () => {
     for (let seed = 1; seed <= 8; seed++) {
       const session = new Session(game, seed);

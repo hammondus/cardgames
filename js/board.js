@@ -78,7 +78,6 @@ export class Board {
       const el = document.createElement('div');
       el.className = `slot ${spec.kind}`;
       el.dataset.pile = p;
-      if (spec.mark !== undefined) el.dataset.mark = SUIT_SYMBOL[spec.mark];
       return el;
     });
     const focus = game.layout.piles.map((_, p) => {
@@ -139,6 +138,7 @@ export class Board {
       });
       const slot = this.#slots[p];
       slot.style.translate = `${this.#m.x(spec.x)}px ${this.#m.y(spec.y)}px`;
+      this.#paintMark(slot, state, p, spec);
       const e = this.#extents[p];
       const btn = this.#focus[p];
       btn.style.translate = `${e.x}px ${e.y}px`;
@@ -242,7 +242,9 @@ export class Board {
     } else if (spec.fan === 'right') {
       const step = m.w * 0.36; // wide enough to show a "10" index
       const room = (spec.span - 1) * m.pitch;
-      const shown = Math.min(n, 1 + Math.floor(room / step));
+      // `show` limits the spread to the top cards, such as the last three
+      // dealt from a stock that deals three.
+      const shown = Math.min(n, spec.show ?? Infinity, 1 + Math.floor(room / step));
       for (let i = 0; i < n; i++) {
         const k = Math.max(0, i - (n - shown));
         pos.push({ x: Math.round(x0 + k * step), y: y0 });
@@ -256,16 +258,32 @@ export class Board {
     return pos;
   }
 
+  // The mark on an empty pile: the game's own, if it has one, then the
+  // layout's suit. An empty stock that can be turned back over from the waste
+  // shows an arrow.
+  #paintMark(slot, state, p, spec) {
+    const game = this.#game;
+    let mark = game.slotMark?.(state, p);
+    if (p === game.stock) mark = game.stockMove(state) ? '↻' : undefined;
+    else if (mark === undefined && spec.mark !== undefined) mark = SUIT_SYMBOL[spec.mark];
+    if (mark === undefined) delete slot.dataset.mark;
+    else slot.dataset.mark = mark;
+  }
+
+  // The number of cards in the stock and, if redeals are limited, how many
+  // are left.
   #paintStockCount(state) {
     const count = this.#root.querySelector('.stock-count');
-    const p = this.#game.stock;
+    const { stock: p, redeals } = this.#game;
     if (p === null) {
       count.hidden = true;
       return;
     }
     const e = this.#extents[p];
     count.hidden = false;
-    count.textContent = state.piles[p].cards.length;
+    const n = state.piles[p].cards.length;
+    const left = redeals - (state.redeals ?? 0);
+    count.textContent = redeals > 0 && redeals < Infinity ? `${n} · ${left} ${left === 1 ? 'redeal' : 'redeals'}` : n;
     count.style.translate = `${e.x}px ${e.y + e.h + 4}px`;
     count.style.width = `${e.w}px`;
   }
@@ -293,12 +311,19 @@ export class Board {
     const name = this.#game.pileName(p);
     const pile = this.#state.piles[p];
     const n = pile.cards.length;
-    if (n === 0) return `${name}, empty`;
-    if (p === this.#game.stock) return `${name}, ${n} cards`;
+    if (n === 0) return `${name}, empty${p === this.#game.stock ? this.#redealsText() : ''}`;
+    if (p === this.#game.stock) return `${name}, ${n} cards${this.#redealsText()}`;
     const kind = this.#game.layout.piles[p].kind;
     if (kind === 'foundation' || kind === 'waste') return `${name}, ${n} cards, top ${cardName(pile.cards.at(-1))}`;
     const up = pile.cards.slice(pile.down).map(cardName).join(', ');
     return pile.down > 0 ? `${name}, ${pile.down} face down, then ${up}` : `${name}: ${up}`;
+  }
+
+  #redealsText() {
+    const { redeals } = this.#game;
+    if (!(redeals > 0) || redeals === Infinity) return '';
+    const left = redeals - (this.#state.redeals ?? 0);
+    return `, ${left === 0 ? 'no' : left} ${left === 1 ? 'redeal' : 'redeals'} left`;
   }
 
   // ----- Pointer input ----------------------------------------------------------

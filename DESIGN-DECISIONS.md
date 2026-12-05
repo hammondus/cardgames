@@ -6,9 +6,11 @@ one was taken.
 ## Scope: game play, not a copy of AisleRiot
 
 The rules of each game match GNOME AisleRiot's, which were checked against
-AisleRiot's help pages and Scheme rule files on 2026-12-03. Nothing else comes
-from AisleRiot: not the code, card art, layout, names, or help text. The card
-faces, table, and wording are original.
+AisleRiot's help pages and Scheme rule files: Diamond Mine and Forty Thieves on
+2026-12-03, and Baker's Dozen, Canfield, FreeCell, Golf, Klondike, and Yukon
+on 2026-12-05, from the `GNOME/aisleriot` mirror on GitHub. Nothing else comes from AisleRiot: not
+the code, card art, layout, or help text. The card faces, table, and wording
+are original. The game names are the traditional names of the games.
 
 Rule details confirmed from AisleRiot's rule files:
 
@@ -20,6 +22,33 @@ Rule details confirmed from AisleRiot's rule files:
   where e is the number of empty tableau piles other than the destination.
   A run can go straight to a foundation. Score is 5 per foundation card, plus
   60 per complete foundation. The maximum is 1000.
+- Baker's Dozen: kings start at the bottom of their piles. Only the top card
+  moves, onto a card one rank higher in any suit. An empty pile can't be
+  filled. The top card of a foundation can come back to the tableau.
+- FreeCell: a run moves as a unit if it is at most (c + 1) × 2^e cards, where
+  c is the number of empty free cells and e the number of empty tableau piles
+  other than the destination. Only single cards go to foundations and cells.
+- Golf: aces are low, so only a 2 goes on an ace, and nothing goes on a king.
+  Nothing goes on an empty waste, so the first move is a deal. The game is
+  won when the tableau is clear, whatever is left in the stock. Score is 1 per
+  card from the tableau; the maximum is 35.
+- Yukon: any group of face-up cards moves, in sequence or not, if its bottom
+  card fits. Only a king, or a group with a king at the bottom, goes into an
+  empty pile. Foundations take one card at a time.
+- Klondike: a run in sequence moves as a unit. Only a king, or a run with a
+  king at the bottom, goes into an empty pile. A foundation's top card can
+  come back to the tableau. AisleRiot's four options are four games here; see
+  "Klondike versions are separate games".
+- Canfield: the first foundation card sets the base rank. Each foundation
+  starts with that rank and builds up in suit, wrapping from king to ace. A
+  card of the base rank never leaves its foundation. The tableau builds down
+  in alternating colours and wraps too, so a king goes on an ace. When a
+  tableau pile empties, the reserve's top card fills it as part of the same
+  move. Once the reserve is empty, any card or run goes into an empty pile.
+  The stock deals three, with unlimited redeals.
+- Baker's Dozen, Canfield, FreeCell, Klondike, and Yukon all score 1 per
+  foundation card, with a maximum of 52. Canfield starts at 1, for the base
+  card.
 
 ## Web page, split into HTML, CSS, and ES modules
 
@@ -53,7 +82,8 @@ iPad mini 6 on iPadOS 27.2.
 
 Each game is a module that exports its layout and pure functions over an
 immutable state: `deal`, `canLift`, `canDrop`, `move`, `legalMoves`,
-`autoMove`, `hint`, `score`, and `isWon`. The engine, board, and solver work
+`autoMove`, `progress`, `score`, `isWon`, and, for a game with a stock,
+`stockMove`. The engine, board, and solver work
 with any module of that shape. Adding a game means writing one module and
 listing it in `js/games/index.js`.
 
@@ -65,6 +95,43 @@ move changes.
 A card is an integer. With two decks, ids run to 103, and `id % 52` gives the
 face. A pile stores a count of face-down cards instead of a flag per card,
 because face-down cards are always at the bottom of a pile in these games.
+
+## Stock moves are ordinary moves
+
+A deal or a redeal is a `{ from, index, to }` move like any other, so undo,
+saved games, and the solver need no special case.
+
+- A deal moves the top cards of the stock to the waste, one, or three, or
+  what is left. The cards turn over one at a time, so the top card of the
+  stock ends up lowest of those dealt.
+- A redeal moves the whole waste onto the empty stock, turned over as one, so
+  the first card dealt is on top again.
+- The number of redeals made is part of the state, as `state.redeals`. A game
+  whose redeals are limited counts it in its position key; a game with
+  unlimited redeals doesn't, because the count changes nothing about what
+  can happen next.
+- Each game's `stockMove(state)` gives the one move a tap on the stock makes.
+  `canDrop` accepts a stock move only if it is that move, so a deal of one
+  card in a deal-three game is illegal.
+- The helpers live in `js/games/common.js`: `stockMove`, `isStockMove`, and
+  `playStock`. Spider will deal one card to each tableau pile from the stock;
+  that fits the same shape, as a move from the stock that the game's `move`
+  spreads over the piles.
+
+## Klondike versions are separate games
+
+AisleRiot has four Klondike options: deal one with two redeals (its default),
+deal three with unlimited redeals, deal one with no redeal, and deal one with
+unlimited redeals. Here each is its own entry in the game list, built by one
+factory in `js/games/klondike.js`.
+
+- Each keeps its own statistics. A win with no redeal is a different feat from
+  a win with unlimited redeals, and one win rate across them would mean
+  nothing.
+- Each has its own list of winnable deals, because the same deal can be
+  winnable in one version and not another.
+- A setting would have needed per-option keys in the statistics and the
+  winnable-deal lists. Separate games need nothing new.
 
 ## Score is computed from the position
 
@@ -85,6 +152,20 @@ followed it, because that is what the player did in one action.
 - Diamond Mine: the next diamond always goes up, because a diamond can't
   move anywhere else or hold a card. Starting the foundation is left to you,
   because the choice of first diamond decides the game.
+- FreeCell and Yukon build in alternating colours, so only the two cards of
+  the other colour one rank lower build on a card. A card goes up when both of
+  those are on foundations. AisleRiot's FreeCell moves cards up sooner, with a
+  rule that lets a card go up while a card that could build on it is still
+  out. That doesn't fit the setting's promise, so the page doesn't use it.
+- Baker's Dozen builds down in any suit, so a card goes up when all four cards
+  of the rank below are on foundations.
+- Golf has no automatic moves: every card the waste takes is your choice.
+- Klondike uses the same rule as FreeCell and Yukon, for the waste and the
+  tableau.
+- Canfield uses the same rule, with ranks counted from the base: the base rank
+  counts as an ace would. The reserve filling an empty pile isn't an automatic
+  move. It is part of the rules, so it happens even with automatic moves
+  turned off.
 
 ## Hints
 
@@ -104,6 +185,19 @@ then empty piles and same-suit runs.
 - A hint never leads back to a position already reached in the deal. Without
   this rule, a hint could move cards onto a pile and the next hint move them
   back. Following hints on 300 deals of each game repeated no position.
+- The search compares positions after the automatic moves, as the session
+  stores them. Baker's Dozen showed why. A card can come down from a
+  foundation there, and the first version of the search hinted a card down
+  and back up in turn, or hinted taking down a 2 that the automatic moves put
+  straight back. Each looked like a new position to a search that compared
+  positions before the automatic moves. The search also counts a move as
+  progress when automatic moves follow it, because they are foundation moves.
+- Hints suggest a deal or redeal only when nothing else gets anywhere, and
+  never one that leads back to a position already reached in the deal. That
+  position means a whole pass through the stock changed nothing. With
+  unlimited redeals, a hint would otherwise go round the stock for ever.
+  Without automatic moves, the session stores positions before them, so
+  both forms of the position are checked.
 - Hints never use hidden cards. They never deal from the stock, and after a
   move that turns a card over, they look no further and make no automatic
   moves, since both would depend on that card. A test swaps face-down cards
@@ -124,10 +218,14 @@ the next dead end shows it again.
   face-up cards.
 - Otherwise, a breadth-first search tries every series of moves for one that
   ends in progress. It stops at a move that turns a card over, so it never
-  needs a face-down card, and in Forty Thieves it runs only once the stock is
-  empty. The search has a budget of 4,000 positions, about 70 ms at worst. If
+  needs a face-down card, and it runs only once the stock can neither deal
+  nor redeal. The search has a budget of 4,000 positions, about 70 ms at worst. If
   it runs out, the page says nothing: it calls a game dead only when it has
   proved it.
+- So a game with unlimited redeals, such as Canfield, is never reported dead
+  while the stock or the waste holds a card. Proving it dead would mean
+  following every order of play through every pass of the stock, and the
+  page doesn't try.
 
 ## Double-clicks are detected from clicks, not `dblclick`
 
@@ -180,6 +278,40 @@ Forty Thieves deal can take seconds, which is too slow at the moment you press
 - Forty Thieves at a budget of 20,000 positions proved about 1 deal in 9 of
   the first 200. Most of the rest ran out of budget rather than being proved
   lost.
+- Each game orders the solver's moves, best first, in `solverMoves`.
+  `js/games/common.js` holds the shared part: no pointless moves, and one
+  empty pile of each kind, since empty piles of a kind are interchangeable.
+- FreeCell: trying a run that already sits on a card it builds on last took
+  the solver from 8 to 17 of the first 20 deals at 20,000 positions, and from
+  10 s to 2 s. Using AisleRiot's sooner automatic rule in the solver made no
+  difference, so it isn't used.
+- Baker's Dozen: the solver never takes a card back from a foundation. The
+  same 7 of the first 20 deals were proved, 30% faster. The same ordering
+  idea as FreeCell made it worse: 5 of 20.
+- Golf is hard to settle: at 200,000 positions, 11 of the first 20 deals ran
+  out of budget. The list is built at the usual budget.
+- Klondike and Canfield: in the search, a play from the waste after some
+  number of deals is one move, built by `stockPlays` in `js/games/common.js`.
+  The solver runs the move's `steps` in order and lists them in the solution,
+  so the solution still replays move by move. A deal only matters for the
+  card it brings to the waste, so these moves replace deals in the search.
+  On their own they changed little: 7 of the first 20 Klondike deals proved
+  instead of 8.
+- What made the difference in Klondike was cutting aimless tableau moves. The
+  solver moves cards between tableau piles only to turn a card over, to empty
+  a pile when a king could go into it, or to leave a card that can go to a
+  foundation or take the waste's top card. Other moves only shuttle a run
+  between two cards of the same rank. With the cut, the solver proves 10 or
+  11 of the first 20 deals in the three versions with redeals, instead of 7
+  or 8, in about two-thirds of the time.
+- Klondike with no redeal proves 2 of the first 20 deals. At 100,000
+  positions it still proves 2, and proves 8 lost, so the version is hard
+  rather than the search weak. The list is built at the usual budget.
+- The 2026-12-05 build, at 20,000 positions, needed this many deals to find
+  200 winnable ones: Baker's Dozen 1143, Canfield 359, Diamond Mine 710, Forty
+  Thieves 1725, FreeCell 238, Golf 4116, Klondike 340, Klondike (deal three)
+  297, Klondike (no redeal) 1997, Klondike (unlimited redeals) 283, and Yukon
+  378. It took about 27 minutes, 9 of them on Klondike with no redeal.
 
 ## Deals are numbered
 

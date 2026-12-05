@@ -1,8 +1,9 @@
 # Solitaire
 
-Diamond Mine and Forty Thieves in the browser, with the rules of GNOME
-AisleRiot. There are no dependencies. The game installs as an app and plays
-offline.
+Baker's Dozen, Canfield, Diamond Mine, Forty Thieves, FreeCell, Golf,
+Klondike, and Yukon in the browser, with the rules of GNOME AisleRiot.
+Klondike comes in four versions, which differ in how the stock deals. There
+are no dependencies. The game installs as an app and plays offline.
 
 ## Play on an iPad
 
@@ -37,7 +38,7 @@ server, and a current Safari, Chrome, or Firefox to play.
 | Command | What it does |
 |---|---|
 | `make test` | Runs the rule, session, and solver tests (Node's built-in runner). |
-| `make winnable` | Rebuilds `js/winnable.js`, the list of proven-winnable deals. It takes several minutes. |
+| `make winnable` | Rebuilds `js/winnable.js`, the list of proven-winnable deals. It takes about 30 minutes. |
 | `make release` | Copies the files a web server needs into `dist/site/`, and stamps the service worker with a version and the list of files to cache. |
 | `make run-release` | Serves the release on <http://127.0.0.1:8081/>, to try offline play. |
 | `make icons` | Renders the PNG icons from `icons/icon.svg` (macOS). |
@@ -52,7 +53,7 @@ server, and a current Safari, Chrome, or Firefox to play.
 | `sw.js`, `js/offline.js` | The service worker that caches the game for offline play, and its registration. |
 | `js/menu.js` | The **Menu** popup. |
 | `js/cards.js` | Cards, the seeded shuffle, and pile helpers. |
-| `js/games/` | One module per game: layout, rules, hints, and scoring. |
+| `js/games/` | One module per game: layout, rules, hints, and scoring. `common.js` holds the rule and solver helpers several games share. |
 | `js/engine.js` | A deal in play: moves, undo, redo, and saving. |
 | `js/advice.js` | Hints and dead-game detection, for any game. |
 | `js/board.js` | Drawing the table, and pointer and keyboard input. |
@@ -60,8 +61,9 @@ server, and a current Safari, Chrome, or Firefox to play.
 | `js/solver.js` | The search that proves deals winnable. |
 | `tools/` | The local server, the service-worker stamp, and the winnable-deal generator. |
 | `Dockerfile`, `compose.yaml` | The deployed site: nitro on distroless, behind Nginx Proxy Manager. |
-| `test/` | Tests. |
+| `test/` | Tests: `games.test.js` runs on every game, and each game added later has its own file of rule tests. |
 
-To add a game, write a module with the same shape as the two in `js/games/`
-and list it in `js/games/index.js`. `DESIGN-DECISIONS.md` explains the
-choices behind this layout.
+To add a game, write a module with the same shape as the others in
+`js/games/`, list it in `js/games/index.js`, add a solvable deal for it to
+`SOLVABLE` in `test/games.test.js`, and add a file of rule tests.
+`DESIGN-DECISIONS.md` explains the choices behind this layout.
