@@ -1,0 +1,20 @@
+# Nginx Proxy Manager terminates TLS for cards.hammond.zone and proxies to
+# cardgames:8080 on the shared blobbyboo network. No published ports: the
+# proxy is the only way in.
+#
+# The site needs HTTPS: browsers run service workers, and so offline play,
+# only on a secure origin.
+
+name: cardgames
+
+services:
+  cardgames:
+    build: .
+    container_name: cardgames
+    restart: unless-stopped
+    networks:
+      - blobbyboo
+
+networks:
+  blobbyboo:
+    external: true

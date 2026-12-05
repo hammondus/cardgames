@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- viewport-fit=cover draws under the status bar and home indicator; the
+       stylesheet pads the toolbar and status line by the safe-area insets. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>Solitaire</title>
+  <meta name="theme-color" content="#152a39">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Solitaire">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -23,11 +33,15 @@
       <button type="button" id="hint" aria-keyshortcuts="H">Hint</button>
     </div>
 
-    <div class="more" role="toolbar" aria-label="More">
-      <button type="button" command="show-modal" commandfor="deal-dialog">Choose deal</button>
-      <button type="button" command="show-modal" commandfor="stats-dialog">Statistics</button>
-      <button type="button" command="show-modal" commandfor="settings-dialog">Settings</button>
-      <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
+    <button type="button" id="menu-button" class="menu-button" aria-haspopup="menu" aria-expanded="false"
+      commandfor="menu" command="toggle-popover">Menu</button>
+    <div id="menu" class="menu" popover="auto">
+      <div focusgroup="menu nomemory" aria-labelledby="menu-button">
+        <button type="button" command="show-modal" commandfor="deal-dialog">Choose deal</button>
+        <button type="button" command="show-modal" commandfor="stats-dialog">Statistics</button>
+        <button type="button" command="show-modal" commandfor="settings-dialog">Settings</button>
+        <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
+      </div>
     </div>
   </header>
 
@@ -42,6 +56,10 @@
     <span id="moves"></span>
     <span id="clock"></span>
     <p id="message" class="message" aria-live="polite"></p>
+    <p id="update" class="update" hidden>
+      A new version is ready.
+      <button type="button" id="reload">Reload</button>
+    </p>
   </footer>
 
   <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-title">
@@ -51,9 +69,9 @@
     <h2>Controls</h2>
     <dl>
       <dt>Move cards</dt>
-      <dd>Drag them. Or click the cards to move, then click where they go.</dd>
+      <dd>Drag them. Or tap or click the cards to move, then tap or click where they go.</dd>
       <dt>Send cards to their best place</dt>
-      <dd>Double-click them.</dd>
+      <dd>Double-tap or double-click them.</dd>
       <dt>Keyboard</dt>
       <dd>Tab or the arrow keys move between piles. Enter picks up the top card; press it again to take one more card. Enter on another pile moves the cards there. A sends the cards to their best place. Escape drops the selection.</dd>
       <dt>Shortcuts</dt>
@@ -64,12 +82,14 @@
 
   <dialog id="stats-dialog" closedby="any" aria-labelledby="stats-title">
     <h1 id="stats-title">Statistics</h1>
+    <div class="table-scroll" role="region" aria-labelledby="stats-title" tabindex="0">
     <table id="stats-table">
       <thead>
         <tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Streak</th><th scope="col">Best streak</th><th scope="col">Best score</th><th scope="col">Fastest win</th></tr>
       </thead>
       <tbody></tbody>
     </table>
+    </div>
     <div class="dialog-buttons">
       <button type="button" command="show-modal" commandfor="reset-dialog">Reset statistics</button>
       <form method="dialog"><button autofocus>Close</button></form>

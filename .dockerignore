@@ -1,0 +1,16 @@
+# Keep the build context to what `make release` reads, and keep anything
+# private out: whatever is in the context can land in a build-stage layer.
+.git
+.gitignore
+.dockerignore
+.claude/
+.env*
+*.db
+data/
+bin/
+dist/
+**/node_modules
+go.work*
+test/
+*.md
+**/.DS_Store

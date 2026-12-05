@@ -1,3 +1,5 @@
+//go:build ignore
+
 // Command serve serves the game from this directory for local play and
 // development.
 //

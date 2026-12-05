@@ -8,6 +8,8 @@ import { Board, FLY_MS } from './board.js';
 import * as stats from './stats.js';
 import { WINNABLE } from './winnable.js';
 import { randomSeed, cardName, MAX_SEED } from './cards.js';
+import { setUpMenu } from './menu.js';
+import { setUpOffline } from './offline.js';
 
 const SAVE_KEY = 'cardgames.current.v1';
 const SETTINGS_KEY = 'cardgames.settings.v1';
@@ -339,6 +341,14 @@ function setUp() {
   $('undo').addEventListener('click', undo);
   $('redo').addEventListener('click', redo);
   $('hint').addEventListener('click', hint);
+  setUpMenu($('menu-button'), $('menu'));
+  // The game is saved after every move. Saving again keeps the time on the
+  // clock since the last move.
+  $('reload').addEventListener('click', () => {
+    save();
+    location.reload();
+  });
+  setUpOffline($('update'));
 
   const auto = $('auto-foundation');
   const speed = $('auto-speed');

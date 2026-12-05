@@ -26,6 +26,11 @@ const LAND_MS = 80; // a moving card stays above the others this long after it l
 // after a click on the same card fired a double-click on the card's new pile
 // and sent it back.
 const DOUBLE_CLICK_MS = 450;
+// On a touch screen, the face-up cards in a fanned pile sit at least this far
+// apart, so a fingertip can pick one from the middle of a run. On a tablet
+// held upright, a quarter of a card's height is under 20 px.
+const TOUCH_FAN_PX = 32;
+const coarsePointer = matchMedia('(pointer: coarse)');
 
 export class Board {
   #root;
@@ -211,15 +216,22 @@ export class Board {
     const n = pile.cards.length;
     const pos = [];
     if (spec.fan === 'down') {
+      const down = pile.down;
+      const upGaps = Math.max(0, n - down - 1);
       let downStep = m.h * 0.1;
-      let upStep = m.h * 0.24;
-      const faceUp = n - pile.down;
-      const need = pile.down * downStep + Math.max(0, faceUp - 1) * upStep;
-      const room = m.H - y0 - m.h - m.pad;
-      if (need > room && need > 0) {
-        const k = Math.max(room, 0) / need;
-        downStep *= k;
-        upStep *= k;
+      let upStep = Math.max(m.h * 0.24, coarsePointer.matches ? TOUCH_FAN_PX : 0);
+      const room = Math.max(0, m.H - y0 - m.h - m.pad);
+      if (down * downStep + upGaps * upStep > room) {
+        // Squeeze the face-down cards first, to a sliver each: nobody picks
+        // one. A sliver is the least they get unless the pile can't fit even
+        // then.
+        if (down > 0) {
+          const spare = (room - upGaps * upStep) / down;
+          downStep = Math.min(downStep, Math.max(m.h * 0.04, spare), room / down);
+        }
+        // Then squeeze the face-up cards into what is left.
+        const left = Math.max(0, room - down * downStep);
+        if (upGaps > 0) upStep = Math.min(upStep, left / upGaps);
       }
       let y = y0;
       for (let i = 0; i < n; i++) {

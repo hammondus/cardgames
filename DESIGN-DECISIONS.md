@@ -34,12 +34,20 @@ could not import them for tests.
 
 ## Browser support
 
-The page targets current Safari, Chrome, and Firefox. The dialogs open with
-invoker commands (`command` and `commandfor`), which are Baseline since
-2025-12 (Safari 26.2). There is no polyfill: on an older browser, the
-**Choose deal**, **Statistics**, **Settings**, and **Rules** buttons do
-nothing, and play still works. `closedby="any"` adds click-outside to close
-where it is supported; Safari lacks it, and `Esc` still closes the dialogs.
+The page targets current Safari, Chrome, and Firefox. The main device is an
+iPad mini 6 on iPadOS 27.2.
+
+- The **Menu** button opens its popover, and the menu items open the dialogs,
+  with invoker commands (`command` and `commandfor`). Invoker commands have
+  been Baseline since 2025-12 (Safari 26.2). There is no polyfill: on an older
+  browser, **Menu** does nothing, and play still works.
+- The menu sits under its button through CSS anchor positioning, which has
+  been Baseline since 2026-01 (Safari 26).
+- `focusgroup` gives the menu its arrow keys in Chromium. Safari and Firefox
+  lack it, so `js/menu.js` adds the roles and keys itself when the browser
+  doesn't have it.
+- `closedby="any"` adds click-outside to close where it is supported. Safari
+  lacks it, and `Esc` still closes the dialogs.
 
 ## Games are data plus pure functions
 
@@ -189,6 +197,12 @@ position. No data leaves the browser.
 A deal counts as played from its first move. A played deal that ends without
 a win, through a new deal, restart, or change of game, counts as a loss.
 
+On iPadOS, the app on the Home Screen keeps its own storage, separate from
+Safari's. A game or statistics from Safari don't carry over to the app. WebKit
+doesn't apply its seven-day limit on script-written storage to Home Screen
+apps. The page also asks for persistent storage, so the browser keeps the
+data when the device runs low on space; nothing depends on the answer.
+
 ## Cards are positioned, not laid out
 
 Every card is an absolutely positioned element that lives for the whole deal.
@@ -227,6 +241,100 @@ that lists the pile's visible cards. A status line with `aria-live` reports
 each move. Click-to-select and click-to-move give a way to play without
 dragging.
 
+## Touch first, sized for an iPad mini
+
+The iPad mini's screen is 1133 by 744 points. The width limits the card size,
+because Diamond Mine needs 13 columns and Forty Thieves 11:
+
+| | Landscape | Portrait |
+|---|---|---|
+| Forty Thieves | 87 px cards | 57 px cards |
+| Diamond Mine | 74 px cards | 48 px cards |
+
+Both orientations work. Landscape gives larger cards, and portrait gives
+smaller cards with room for long piles.
+
+- **One toolbar row.** On a touch screen, controls are at least 44 px
+  (WCAG 2.5.5). Ten controls of that size don't fit in one row, and a second
+  row would take height from the board. **Choose deal**, **Statistics**,
+  **Settings**, and **Rules** are therefore in a **Menu** popover. The play
+  buttons stay on the toolbar, because they are used during play.
+- **Fanned piles.** On a touch screen, face-up cards in a fanned pile are at
+  least 32 px apart, so a fingertip can pick a card from the middle of a run.
+  At a quarter of a card's height, portrait Forty Thieves would give 19 px. At
+  32 px, a sliver of a card's centre symbol shows below its index. A pile too
+  long for the table squeezes its face-down cards first, to a sliver each,
+  because nobody picks a face-down card. Its face-up cards squeeze only after
+  that.
+- **Safe areas.** The page draws under the status bar and the home indicator
+  (`viewport-fit=cover`, `black-translucent` status bar). The toolbar and
+  status line are padded by the safe-area insets, so the toolbar colour runs
+  behind the status bar.
+- **No accidental gestures.** `touch-action: manipulation` stops double-tap
+  zoom, which would also delay every tap. The board keeps
+  `touch-action: none`. Safari's long-press menu is off on the board, and
+  `overscroll-behavior: none` stops the page from bouncing.
+- **Hover only where it exists.** Hover styles are inside
+  `@media (hover: hover)`. On a touch screen, `:hover` stays on the last
+  button tapped.
+
+## Offline play
+
+The game is a Progressive Web App (PWA): you add it to the Home Screen, and
+it plays with no connection. A service worker, `sw.js`, caches every file of
+the site when it installs. After that, every file comes from the cache first,
+and the network is used only for a file the cache doesn't hold.
+
+The sudoku project (`~/dev/games/sudoku`) fetches from the network first and
+falls back to the cache. That suits sudoku, which has an API. This game has no server logic and mostly runs
+offline, so cache-first is the better fit:
+
+- A start on a slow or captive network is instant, with no network timeout to
+  wait out.
+- Every file comes from one release, so a new `main.js` can't run against an
+  old `board.js`.
+
+The cost is that a release reaches the player only when `sw.js` changes,
+because the browser compares the bytes of `sw.js` to decide whether a new
+release exists. To make that automatic, `make release` runs `tools/stamp.go`
+on the copy in `dist/site/`. The tool writes two values into that copy of
+`sw.js`:
+
+- `VERSION`, a hash of every file in the site, including `sw.js` as it is
+  before stamping. Any change to any file is a new version, and the cache is
+  named after it.
+- `FILES`, the list of files to cache, read from the directory. A new module
+  can't be left out of the cache by mistake.
+
+The myword project bumps its cache name by hand, and its notes call that a
+risk. The stamp removes the risk. In the repository, `VERSION` stays `'dev'`. A dev worker
+caches nothing and answers no requests, so `make run` always serves the files
+on disk.
+
+- **The page is cached as `./`, not `index.html`.** Both the local server and
+  nitro answer `/index.html` with a redirect to `./`. Chrome refuses a
+  redirected response from a service worker as the answer to a navigation,
+  and the first test build failed to load that way.
+- **Updates.** A new worker takes over as soon as it has cached its files.
+  The open page loaded all its modules at startup, so it keeps running the
+  old release, and it shows **A new version is ready** with a **Reload**
+  button. Reloading is safe because the game is saved after every move;
+  **Reload** saves once more to keep the clock. An app on the Home Screen can
+  stay in the background for days without loading the page again, so the
+  page also checks for a new worker each time the app comes back into view.
+- **HTTPS.** Browsers run service workers only on a secure origin or on
+  `localhost`. The iPad can install the app only from the hosted site, not
+  from `make run` on the Mac over the local network.
+- **Icons.** iPadOS ignores SVG icons on the Home Screen, so `make icons`
+  renders PNGs from `icons/icon.svg` with `sips`, which ships with macOS. The
+  PNGs are committed, and neither the build nor the server needs the tool.
+  The SVG is full-bleed, with the cards inside the central 80% circle, so one
+  image serves as the plain icon, the maskable icon, and the Apple touch icon.
+
+To try offline play on the Mac, run `make run-release`, open
+<http://127.0.0.1:8081/>, stop the server, and reload. The release build has
+its own port, so its worker and cache don't mix with the dev worker on 8080.
+
 ## Local server
 
 `tools/serve.go` serves the directory for `make run`. It is one standard
@@ -235,9 +343,27 @@ every response: the modules import each other by plain URL, so a cached
 module could run against a newer one after an edit. The file server sends
 `Last-Modified`, so each check is a 304.
 
+`tools/serve.go` and `tools/stamp.go` each carry `//go:build ignore`. Both
+are `package main` in one directory with no `go.mod`, which editors report as
+`main` declared twice. `go run`, `go build`, and `go vet` still build a file
+named on the command line.
+
+`make release` deletes `dist/site/` and builds it again. A `make run-release`
+server that is still running keeps serving the deleted directory, so restart
+it after a release.
+
 ## Hosting
 
-Open question. The page runs locally with `make run`. If you want it on your
-server, the house standard for static sites is nitro on distroless. The
-`docker-build`, `deploy`, and `logs` targets exit with a message until that
-is decided.
+The site is to run at <https://cards.hammond.zone/> on the usual linux/arm64
+server, behind Nginx Proxy Manager, which terminates TLS. As of 2026-12-05,
+it isn't hosted yet, and the Docker image hasn't been built. This follows the
+house standard for static sites: nitro on distroless.
+
+- The `Dockerfile` installs a pinned nitro release and runs `make release` in
+  the build stage, so the deployed site is built the same way as a local
+  release. The image holds nitro and `dist/site/` and nothing else.
+- nitro serves every file as `Cache-Control: no-cache` with `Last-Modified`.
+  That suits this site: the files have plain URLs, the browser checks `sw.js`
+  for changes on its own, and the service worker caches by release.
+- The container joins the shared `blobbyboo` network and publishes no ports,
+  as sudoku does.
