@@ -126,7 +126,9 @@ function dealFromStock() {
   const { game, state } = session;
   if (game.stock === null) return;
   const move = game.stockMove(state);
+  const refusal = game.stockRefusal?.(state);
   if (move) play(move);
+  else if (refusal) say(refusal);
   else if (game.redeals === 0) say('The stock is empty. This game has no redeal.');
   else if (state.piles[game.waste].cards.length === 0) say('The stock and the waste are empty.');
   else say('The stock is empty, and no redeals are left.');
@@ -237,6 +239,12 @@ function describeMove(before, move, autoCount) {
   const { game } = session;
   const auto = autoCount > 0 ? ` ${plural(autoCount, 'card')} moved to the foundations.` : '';
   if (move.to === game.stock) return redealText(game, session.state);
+  if (move.from === game.stock && game.waste === null) {
+    // A deal onto the tableau: one card on each pile, as far as they go.
+    const n = before.piles[move.from].cards.length - move.index;
+    const piles = game.layout.piles.filter((p) => p.kind === 'tableau').length;
+    return n === piles ? `Dealt a card onto each tableau pile.${auto}` : `Dealt a card onto each of the first ${n} tableau piles.${auto}`;
+  }
   if (move.from === game.stock) {
     const dealt = before.piles[move.from].cards.slice(move.index);
     // The top card of the stock lands lowest, so the card now on top of the
@@ -374,6 +382,14 @@ function setUp() {
   speed.value = settings.autoSpeed;
   speed.disabled = !auto.checked;
   winnable.checked = settings.winnableOnly;
+  // The games the solver can't prove deals for, which deal any deal.
+  const missing = GAMES.filter((g) => !WINNABLE[g.id]?.length).map((g) => g.name);
+  if (missing.length > 0) {
+    const names = missing.length === 1 ? missing[0]
+      : missing.length === 2 ? missing.join(' and ')
+      : `${missing.slice(0, -1).join(', ')}, and ${missing.at(-1)}`;
+    $('winnable-missing').textContent = `${names} ${missing.length === 1 ? 'has' : 'have'} no such list, so ${missing.length === 1 ? 'it deals' : 'they deal'} any deal.`;
+  }
   auto.addEventListener('change', async () => {
     settings.autoFoundation = auto.checked;
     session.autoFoundation = auto.checked;

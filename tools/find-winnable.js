@@ -2,9 +2,17 @@
 // proved winnable. The page picks from this list when "Winnable deals only"
 // is on.
 //
-// Usage: node tools/find-winnable.js [count] [maxNodes]
+// Usage: node tools/find-winnable.js [count] [maxNodes] [game id ...]
 //
-// It tries deals 1, 2, 3, ... until it has `count` winnable deals per game.
+// With game ids, it rebuilds only those games' lists and keeps the others
+// from the current file. The whole build takes about 40 minutes.
+//
+// It tries deals 1, 2, 3, ... until it has `count` winnable deals per game,
+// or has tried MAX_TRIED deals, so a game whose deals are seldom winnable
+// gets a shorter list rather than a build that never ends. Golf, the
+// slowest, needs about 4,100 deals for 200.
+// A game that sets `winnableList: false` gets no list: the solver can't prove
+// its deals winnable within the budget.
 // Each deal gets `maxNodes` positions of search. A deal the solver can't
 // settle in that budget is skipped, so a larger budget finds more deals per
 // number tried but takes longer per deal. The solver is deterministic, so the
@@ -12,18 +20,32 @@
 
 import { writeFileSync } from 'node:fs';
 import { GAMES } from '../js/games/index.js';
+import { WINNABLE } from '../js/winnable.js';
 import { solve } from '../js/solver.js';
 
 const count = Number(process.argv[2] ?? 200);
 const maxNodes = Number(process.argv[3] ?? 20_000);
 const out = new URL('../js/winnable.js', import.meta.url);
+const MAX_TRIED = 5000;
+const only = process.argv.slice(4);
+for (const id of only) {
+  if (!GAMES.some((g) => g.id === id)) throw new Error(`no game ${id}`);
+}
 
 const lists = {};
 for (const game of GAMES) {
+  if (only.length > 0 && !only.includes(game.id)) {
+    if (WINNABLE[game.id]) lists[game.id] = WINNABLE[game.id];
+    continue;
+  }
+  if (game.winnableList === false) {
+    console.error(`${game.id}: skipped, no list`);
+    continue;
+  }
   const seeds = [];
   let tried = 0;
   const started = Date.now();
-  for (let seed = 1; seeds.length < count; seed++) {
+  for (let seed = 1; seeds.length < count && tried < MAX_TRIED; seed++) {
     tried++;
     const r = solve(game, game.deal(seed), { maxNodes });
     if (r.result !== 'won') continue;

@@ -126,7 +126,6 @@ const help = {
 const game = {
   id: 'yukon',
   name: 'Yukon',
-  decks: 1,
   maxScore: 52,
   stock: null,
   waste: null,

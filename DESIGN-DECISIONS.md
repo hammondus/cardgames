@@ -7,8 +7,9 @@ one was taken.
 
 The rules of each game match GNOME AisleRiot's, which were checked against
 AisleRiot's help pages and Scheme rule files: Diamond Mine and Forty Thieves on
-2026-12-03, and Baker's Dozen, Canfield, FreeCell, Golf, Klondike, and Yukon
-on 2026-12-05, from the `GNOME/aisleriot` mirror on GitHub. Nothing else comes from AisleRiot: not
+2026-12-03, and Baker's Dozen, Canfield, FreeCell, Golf, Klondike, Scorpion,
+Spider, Spiderette, and Yukon on 2026-12-05, from the `GNOME/aisleriot` mirror
+on GitHub. Nothing else comes from AisleRiot: not
 the code, card art, layout, or help text. The card faces, table, and wording
 are original. The game names are the traditional names of the games.
 
@@ -46,6 +47,23 @@ Rule details confirmed from AisleRiot's rule files:
   tableau pile empties, the reserve's top card fills it as part of the same
   move. Once the reserve is empty, any card or run goes into an empty pile.
   The stock deals three, with unlimited redeals.
+- Spider and Spiderette: only a run in one suit moves as a unit, though builds
+  go down in any suit. Any card or run goes into an empty pile. The stock
+  deals one card onto each tableau pile, and only when no pile is empty;
+  Spiderette's last deal is three cards, onto the first three piles. A
+  complete suit goes to a foundation. Score is 1 for each card on the card
+  one rank above it in the same suit, so a complete suit scores 12, in the
+  tableau or on a foundation. AisleRiot keeps that score as a running total;
+  here it is computed from the position, with the same result. AisleRiot's
+  three Spider options, four, two, or one suit, are three games here, as with
+  Klondike.
+- Scorpion: any group of face-up cards moves, as in Yukon, but builds go down
+  in suit. Only a king, or a group with a king at the bottom, goes into an
+  empty pile. The stock's three cards go onto the first three piles at any
+  time. There are no foundations: the game is won when every pile is empty or
+  holds one suit from king to ace. Score follows AisleRiot: 1 per pair in
+  suit, 3 per card turned over that started face down, and 4 per complete
+  suit in a pile of its own, for a maximum of 100.
 - Baker's Dozen, Canfield, FreeCell, Klondike, and Yukon all score 1 per
   foundation card, with a maximum of 52. Canfield starts at 1, for the base
   card.
@@ -114,9 +132,12 @@ saved games, and the solver need no special case.
   `canDrop` accepts a stock move only if it is that move, so a deal of one
   card in a deal-three game is illegal.
 - The helpers live in `js/games/common.js`: `stockMove`, `isStockMove`, and
-  `playStock`. Spider will deal one card to each tableau pile from the stock;
-  that fits the same shape, as a move from the stock that the game's `move`
-  spreads over the piles.
+  `playStock`.
+- A deal onto the tableau, as in Spider and Scorpion, is one move too:
+  `{ from: stock, index, to: the first tableau pile }`, which the game's
+  `move` spreads over the piles with `playTableauDeal`. A game that can't deal
+  for a reason other than an empty stock says why in `stockRefusal`; Spider
+  refuses while a pile is empty.
 
 ## Klondike versions are separate games
 
@@ -132,6 +153,12 @@ factory in `js/games/klondike.js`.
   winnable in one version and not another.
 - A setting would have needed per-option keys in the statistics and the
   winnable-deal lists. Separate games need nothing new.
+- Spider's suit options follow the same pattern, in `js/games/spider.js`,
+  which also builds Spiderette. One-suit and two-suit Spider use 104 cards
+  of fewer suits: the spades of eight decks, or the hearts and spades of
+  four. Card ids still encode their face as `id % 52`; they only run higher.
+  So the board makes one element for each card in the deal, not for every id
+  up to a deck count, and the games no longer declare a deck count.
 
 ## Score is computed from the position
 
@@ -160,6 +187,10 @@ followed it, because that is what the player did in one action.
 - Baker's Dozen builds down in any suit, so a card goes up when all four cards
   of the rank below are on foundations.
 - Golf has no automatic moves: every card the waste takes is your choice.
+- Spider and Spiderette: a complete suit goes to a foundation as soon as it
+  forms. Nothing builds on an ace and a king sits on nothing, so the suit
+  can't help where it is. AisleRiot leaves this to a double-click.
+- Scorpion has no foundations, so no automatic moves.
 - Klondike uses the same rule as FreeCell and Yukon, for the waste and the
   tableau.
 - Canfield uses the same rule, with ranks counted from the base: the base rank
@@ -222,6 +253,9 @@ the next dead end shows it again.
   nor redeal. The search has a budget of 4,000 positions, about 70 ms at worst. If
   it runs out, the page says nothing: it calls a game dead only when it has
   proved it.
+- Scorpion's progress is a card turned over or one more pair built in suit,
+  since it has no foundations. Without the pairs, every game would be called
+  dead once its face-down cards were all turned over.
 - So a game with unlimited redeals, such as Canfield, is never reported dead
   while the stock or the waste holds a card. Proving it dead would mean
   following every order of play through every pass of the stock, and the
@@ -307,11 +341,42 @@ Forty Thieves deal can take seconds, which is too slow at the moment you press
 - Klondike with no redeal proves 2 of the first 20 deals. At 100,000
   positions it still proves 2, and proves 8 lost, so the version is hard
   rather than the search weak. The list is built at the usual budget.
+- Spider: the solver doesn't move a run that sits in suit on the card under
+  it, except to a foundation, and moves a run that sits on the next rank up
+  in another suit only onto a card of its own suit. Other such moves trade one
+  seat for an equal one. With the cut, one-suit Spider proves all of the
+  first 20 deals in 0.1 s.
+- Two-suit Spider proved 1 of the first 20 deals depth first. The solver can
+  also search best first, expanding the position with the highest `progress`
+  score so far, which a game asks for with `solverSearch: 'best'`. Depth first
+  commits to its early choices, and in Spider with more than one suit what
+  lies under a poor early choice is too big to search to the end. Best first
+  proves 9 of the first 40 two-suit deals. One-suit Spider stays depth first,
+  which is faster there.
+- Four-suit Spider and Spiderette proved none: 0 of 100 Spider deals and 0 of
+  200 Spiderette deals, by either search, and none of 4 Spider deals at
+  300,000 positions. A score that counted cards still in the stock made it
+  worse. The search reaches the end of the stock with a dozen or more cards
+  still face down. These two games set `winnableList: false`, so
+  `make winnable` skips them, and the setting says that they deal any deal.
+  Solving them needs a better solver, not a bigger budget.
+- Scorpion: of the first 40 deals, the solver proves 1 winnable and 15 lost,
+  depth first or best first. Over more deals the yield is better: the build
+  needed 1,843 deals for 200.
+- The generator stops a game after 5,000 deals, so a game whose deals are
+  seldom winnable gets a shorter list instead of a build that never ends.
+  Golf, the slowest, needs about 4,100. A first cap of 3,000 cut Golf's list
+  to 136 deals.
+- `tools/find-winnable.js` takes game ids after its two numbers, to rebuild
+  only those lists and keep the rest, because the whole build takes about 40
+  minutes.
 - The 2026-12-05 build, at 20,000 positions, needed this many deals to find
   200 winnable ones: Baker's Dozen 1143, Canfield 359, Diamond Mine 710, Forty
   Thieves 1725, FreeCell 238, Golf 4116, Klondike 340, Klondike (deal three)
-  297, Klondike (no redeal) 1997, Klondike (unlimited redeals) 283, and Yukon
-  378. It took about 27 minutes, 9 of them on Klondike with no redeal.
+  297, Klondike (no redeal) 1997, Klondike (unlimited redeals) 283, Scorpion
+  1843, Spider (one suit) 204, Spider (two suits) 1302, and Yukon 378. It took
+  about 41 minutes. The slowest were Spider (two suits) at 11 minutes and
+  Klondike (no redeal) at 9.
 
 ## Deals are numbered
 
@@ -341,6 +406,13 @@ Every card is an absolutely positioned element that lives for the whole deal.
 A render changes only each card's `translate`, so one CSS transition animates
 moves, undo, and automatic moves. Tall tableau piles squeeze their spacing to
 fit the window, the way a physical table runs out of room.
+
+Layout columns can be fractional. FreeCell's top row has half a column
+between the free cells and the foundations: with every pile full, eight
+piles in an even row looked like one group. The tableau sits a quarter column
+in, centred under the top row. The extra half column makes cards about 5%
+smaller where the board's width sets their size, as on an iPad mini held
+upright (74 px instead of 78 px).
 
 ## Automatic-move speed applies to automatic moves only
 
@@ -386,11 +458,20 @@ because Diamond Mine needs 13 columns and Forty Thieves 11:
 Both orientations work. Landscape gives larger cards, and portrait gives
 smaller cards with room for long piles.
 
-- **One toolbar row.** On a touch screen, controls are at least 44 px
-  (WCAG 2.5.5). Ten controls of that size don't fit in one row, and a second
-  row would take height from the board. **Choose deal**, **Statistics**,
-  **Settings**, and **Rules** are therefore in a **Menu** popover. The play
-  buttons stay on the toolbar, because they are used during play.
+- **Toolbar.** On a touch screen, controls are at least 44 px (WCAG 2.5.5).
+  Ten controls of that size don't fit in one row, and a second row would take
+  height from the board. **Choose deal**, **Statistics**, and **Settings** are
+  therefore in a **Menu** popover. The play buttons and **Rules** stay on the
+  toolbar: the play buttons are used during play, and **Rules** is opened
+  often enough that a menu in the way costs a tap each time.
+- **The toolbar wraps in portrait.** In landscape, it fits in one row on an
+  iPad mini. Held upright, the iPad mini is 744 px wide, and the toolbar needs
+  about 800 px: the game list is as wide as its longest name, "Klondike
+  (unlimited redeals)". **Rules** and **Menu** then wrap to a second row. The
+  second row costs no card size: in portrait, the board's width sets the card
+  size, and the board has height to spare. `field-sizing: content` would size
+  the list to the chosen game, but the three longest Klondike names would
+  still wrap, and the play buttons would shift whenever the game changes.
 - **Fanned piles.** On a touch screen, face-up cards in a fanned pile are at
   least 32 px apart, so a fingertip can pick a card from the middle of a run.
   At a quarter of a card's height, portrait Forty Thieves would give 19 px. At

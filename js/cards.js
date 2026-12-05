@@ -57,7 +57,13 @@ export function randomSeed() {
 
 // Fisher-Yates shuffle of `decks` standard decks, driven by `seed`.
 export function shuffledDeck(decks, seed) {
-  const cards = Array.from({ length: 52 * decks }, (_, i) => i);
+  return shuffled(Array.from({ length: 52 * decks }, (_, i) => i), seed);
+}
+
+// The same shuffle of any list of card ids, for a game whose cards aren't
+// whole standard decks: one-suit Spider uses the spades of eight decks.
+export function shuffled(ids, seed) {
+  const cards = ids.slice();
   const random = generator(seed);
   for (let i = cards.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

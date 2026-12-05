@@ -272,7 +272,6 @@ const help = {
 export default {
   id: 'diamond-mine',
   name: 'Diamond Mine',
-  decks: 1,
   maxScore: 100,
   stock: null,
   waste: null,

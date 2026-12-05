@@ -33,14 +33,16 @@
       <button type="button" id="hint" aria-keyshortcuts="H">Hint</button>
     </div>
 
-    <button type="button" id="menu-button" class="menu-button" aria-haspopup="menu" aria-expanded="false"
-      commandfor="menu" command="toggle-popover">Menu</button>
+    <div class="actions more">
+      <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
+      <button type="button" id="menu-button" class="menu-button" aria-haspopup="menu" aria-expanded="false"
+        commandfor="menu" command="toggle-popover">Menu</button>
+    </div>
     <div id="menu" class="menu" popover="auto">
       <div focusgroup="menu nomemory" aria-labelledby="menu-button">
         <button type="button" command="show-modal" commandfor="deal-dialog">Choose deal</button>
         <button type="button" command="show-modal" commandfor="stats-dialog">Statistics</button>
         <button type="button" command="show-modal" commandfor="settings-dialog">Settings</button>
-        <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
       </div>
     </div>
   </header>
@@ -121,7 +123,7 @@
     </label>
     <label class="check">
       <input type="checkbox" id="winnable-only">
-      <span>Winnable deals only. New deals come from a list the solver has proved can be won. Choose deal and Restart still play any deal.</span>
+      <span>Winnable deals only. New deals come from a list the solver has proved can be won. Choose deal and Restart still play any deal. <span id="winnable-missing"></span></span>
     </label>
     <form method="dialog"><button autofocus>Close</button></form>
   </dialog>

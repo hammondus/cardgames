@@ -102,7 +102,6 @@ const help = {
 const game = {
   id: 'golf',
   name: 'Golf',
-  decks: 1,
   maxScore: TABLEAU_CARDS,
   stock: STOCK,
   waste: WASTE,

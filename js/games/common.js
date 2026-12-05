@@ -146,3 +146,34 @@ export function stockPlays(state, rules, canDrop, targets) {
   }
   return plays;
 }
+
+// A stock that deals one card face up onto each tableau pile in turn, as far
+// as its cards go: Spider, Spiderette, and Scorpion. The deal is one move,
+// { from: stock, index, to: the first pile }, so it saves and undoes like any
+// other. The top card of the stock goes to the first pile.
+export function tableauDeal(state, stock, tableau) {
+  const n = state.piles[stock].cards.length;
+  return n > 0 ? { from: stock, index: Math.max(0, n - tableau.length), to: tableau[0] } : null;
+}
+
+export function playTableauDeal(state, { index }, stock, tableau) {
+  const src = state.piles[stock];
+  const dealt = src.cards.slice(index).toReversed();
+  const piles = state.piles.slice();
+  piles[stock] = pile(src.cards.slice(0, index), index);
+  dealt.forEach((card, i) => {
+    const t = piles[tableau[i]];
+    piles[tableau[i]] = pile([...t.cards, card], t.down);
+  });
+  return { ...state, piles };
+}
+
+// Pairs of face-up cards in one tableau pile where the upper card is one rank
+// below the card it sits on, in the same suit.
+export function suitPairs(p) {
+  let n = 0;
+  for (let i = Math.max(1, p.down + 1); i < p.cards.length; i++) {
+    if (suit(p.cards[i]) === suit(p.cards[i - 1]) && rank(p.cards[i]) + 1 === rank(p.cards[i - 1])) n++;
+  }
+  return n;
+}

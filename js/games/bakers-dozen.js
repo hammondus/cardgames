@@ -118,7 +118,6 @@ const help = {
 const game = {
   id: 'bakers-dozen',
   name: "Baker's Dozen",
-  decks: 1,
   maxScore: 52,
   stock: null,
   waste: null,

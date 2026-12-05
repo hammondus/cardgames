@@ -149,17 +149,18 @@ const help = {
 const game = {
   id: 'freecell',
   name: 'FreeCell',
-  decks: 1,
   maxScore: 52,
   stock: null,
   waste: null,
+  // Half a column separates the free cells from the foundations. Without it,
+  // eight full piles in a row look alike. The tableau is centred under them.
   layout: {
-    width: 8,
+    width: 8.5,
     rows: 2,
     piles: [
       ...CELLS.map((_, i) => ({ kind: 'cell', x: i, y: 0, fan: 'none' })),
-      ...FOUNDATIONS.map((_, i) => ({ kind: 'foundation', x: 4 + i, y: 0, fan: 'none' })),
-      ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: i, y: 1, fan: 'down' })),
+      ...FOUNDATIONS.map((_, i) => ({ kind: 'foundation', x: 4.5 + i, y: 0, fan: 'none' })),
+      ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: 0.25 + i, y: 1, fan: 'down' })),
     ],
   },
   pileName(p) {

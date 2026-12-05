@@ -112,7 +112,6 @@ function makeGame({ id, name, count, redeals, stockHelp }) {
   const game = {
     id,
     name,
-    decks: 1,
     maxScore: 52,
     stock: STOCK,
     waste: WASTE,

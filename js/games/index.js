@@ -8,10 +8,13 @@ import fortyThieves from './forty-thieves.js';
 import freecell from './freecell.js';
 import golf from './golf.js';
 import { klondike, klondikeDealThree, klondikeNoRedeal, klondikeUnlimited } from './klondike.js';
+import scorpion from './scorpion.js';
+import { spider, spiderTwoSuits, spiderOneSuit, spiderette } from './spider.js';
 import yukon from './yukon.js';
 
 export const GAMES = [
   bakersDozen, canfield, diamondMine, fortyThieves, freecell, golf,
-  klondike, klondikeDealThree, klondikeNoRedeal, klondikeUnlimited, yukon,
+  klondike, klondikeDealThree, klondikeNoRedeal, klondikeUnlimited,
+  scorpion, spider, spiderOneSuit, spiderTwoSuits, spiderette, yukon,
 ];
 export const gameById = (id) => GAMES.find((g) => g.id === id);

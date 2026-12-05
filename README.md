@@ -1,9 +1,10 @@
 # Solitaire
 
 Baker's Dozen, Canfield, Diamond Mine, Forty Thieves, FreeCell, Golf,
-Klondike, and Yukon in the browser, with the rules of GNOME AisleRiot.
-Klondike comes in four versions, which differ in how the stock deals. There
-are no dependencies. The game installs as an app and plays offline.
+Klondike, Scorpion, Spider, Spiderette, and Yukon in the browser, with the
+rules of GNOME AisleRiot. Klondike comes in four versions, which differ in how
+the stock deals, and Spider in three, with four, two, or one suit. There are
+no dependencies. The game installs as an app and plays offline.
 
 ## Play on an iPad
 
@@ -38,7 +39,7 @@ server, and a current Safari, Chrome, or Firefox to play.
 | Command | What it does |
 |---|---|
 | `make test` | Runs the rule, session, and solver tests (Node's built-in runner). |
-| `make winnable` | Rebuilds `js/winnable.js`, the list of proven-winnable deals. It takes about 30 minutes. |
+| `make winnable` | Rebuilds `js/winnable.js`, the list of proven-winnable deals. It takes about 40 minutes; `tools/find-winnable.js` can rebuild single games. |
 | `make release` | Copies the files a web server needs into `dist/site/`, and stamps the service worker with a version and the list of files to cache. |
 | `make run-release` | Serves the release on <http://127.0.0.1:8081/>, to try offline play. |
 | `make icons` | Renders the PNG icons from `icons/icon.svg` (macOS). |

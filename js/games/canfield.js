@@ -192,7 +192,6 @@ const help = {
 const game = {
   id: 'canfield',
   name: 'Canfield',
-  decks: 1,
   maxScore: 52,
   stock: STOCK,
   waste: WASTE,

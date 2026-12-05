@@ -87,8 +87,10 @@ export class Board {
       el.dataset.pile = p;
       return el;
     });
+    // One element per card in the deal. A game's cards aren't always whole
+    // decks, so the deal says which ids exist.
     const cards = [];
-    for (let id = 0; id < 52 * game.decks; id++) {
+    for (const id of state.piles.flatMap((p) => p.cards)) {
       const el = makeCard(id);
       this.#cards.set(id, el);
       cards.push(el);

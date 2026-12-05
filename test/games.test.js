@@ -232,10 +232,12 @@ test('Session: a saved game with an illegal move does not load', () => {
 // A deal per game that the solver wins within the budget below.
 const SOLVABLE = {
   'bakers-dozen': 3, canfield: 2, 'diamond-mine': 6, 'forty-thieves': 8, freecell: 1, golf: 17,
-  klondike: 1, 'klondike-deal-three': 1, 'klondike-no-redeal': 3, 'klondike-unlimited': 1, yukon: 4,
+  klondike: 1, 'klondike-deal-three': 1, 'klondike-no-redeal': 3, 'klondike-unlimited': 1, scorpion: 6,
+  'spider-one-suit': 1, 'spider-two-suits': 9, yukon: 4,
 };
 
-for (const game of GAMES) {
+// A game with no list of winnable deals has no deal the solver can prove.
+for (const game of GAMES.filter((g) => g.winnableList !== false)) {
   const seed = SOLVABLE[game.id];
   test(`${game.name}: the solver's solution replays to a win`, () => {
     assert.ok(seed, `add a solvable deal for ${game.id} to SOLVABLE`);

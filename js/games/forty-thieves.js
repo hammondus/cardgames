@@ -274,7 +274,6 @@ const help = {
 export default {
   id: 'forty-thieves',
   name: 'Forty Thieves',
-  decks: 2,
   maxScore: 1000,
   stock: STOCK,
   waste: WASTE,
