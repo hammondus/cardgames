@@ -66,7 +66,7 @@ button, select, input {
   color: inherit;
 }
 
-.bar button, .bar select, dialog button {
+.bar button, .bar select, dialog button, dialog select {
   min-height: 2rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid #3b5a6e;
@@ -161,7 +161,8 @@ button, select, input {
   cursor: default;
 
   @media (prefers-reduced-motion: no-preference) {
-    transition: translate 180ms ease-out;
+    /* board.js sets --fly-ms on each render. */
+    transition: translate var(--fly-ms, 180ms) ease-out;
   }
 }
 
@@ -302,6 +303,17 @@ dialog > form:last-child:not(.dialog-buttons) { margin-top: 1rem; }
 }
 
 .check input { margin-top: 0.3rem; }
+
+/* A setting that belongs to the checkbox above it, indented to its text. */
+.sub-setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: -0.4rem 0 0.9rem 1.6rem;
+}
+
+.sub-setting:has(:disabled) { opacity: 0.45; }
 
 #deal-form label { display: block; margin-bottom: 0.3rem; }
 

@@ -16,7 +16,10 @@ import { SUIT_SYMBOL, RANK_LABEL, rank, suit, isRed, cardName } from './cards.js
 const CARD_RATIO = 1.4; // height / width
 const PITCH = 1.14; // column spacing, in card widths
 const DRAG_THRESHOLD = 4; // px of movement before a press becomes a drag
-const FLY_MS = 260; // how long a moving card stays above the others
+// How long a card takes to reach its pile, unless a render asks for longer.
+// CSS reads it from --fly-ms.
+export const FLY_MS = 180;
+const LAND_MS = 80; // a moving card stays above the others this long after it lands
 // Two clicks on the same card this close together make a double-click. The
 // board detects double-clicks itself, from clicks that don't move a card:
 // the browser's dblclick event also counts a drag as a click, so a drag soon
@@ -44,9 +47,14 @@ export class Board {
     this.#root = root;
     this.#h = handlers;
     root.addEventListener('pointerdown', (e) => this.#onPointerDown(e));
-    root.addEventListener('pointermove', (e) => this.#onPointerMove(e));
-    root.addEventListener('pointerup', (e) => this.#onPointerUp(e));
-    root.addEventListener('lostpointercapture', () => this.#cancelDrag());
+    // Movement and release are heard on the window, so the drag doesn't
+    // depend on pointer capture. A first version cancelled the drag when the
+    // card lost capture, and some drags over a valid, highlighted pile then
+    // snapped back on release. Capture still routes events here while the
+    // pointer is outside the window.
+    window.addEventListener('pointermove', (e) => this.#onPointerMove(e));
+    window.addEventListener('pointerup', (e) => this.#onPointerUp(e));
+    window.addEventListener('pointercancel', (e) => this.#onPointerCancel(e));
     root.addEventListener('click', (e) => this.#onFocusButtonClick(e));
     root.addEventListener('keydown', (e) => this.#onKeyDown(e));
     new ResizeObserver(() => {
@@ -100,11 +108,13 @@ export class Board {
   }
 
   // Position every card for `state`. With `instant`, nothing animates: used
-  // for a new deal and for window resizes.
-  render(state, { instant = false } = {}) {
+  // for a new deal and for window resizes. `flyMs` sets how long the cards
+  // take to move; a card already moving keeps the time it started with.
+  render(state, { instant = false, flyMs = FLY_MS } = {}) {
     this.#state = state;
     this.#m = this.#measure();
     if (instant) this.#root.classList.add('instant');
+    this.#root.style.setProperty('--fly-ms', `${flyMs}ms`);
     const flying = [];
     state.piles.forEach((pile, p) => {
       const spec = this.#game.layout.piles[p];
@@ -137,7 +147,7 @@ export class Board {
           const el = this.#cards.get(id);
           if (!el.classList.contains('dragging')) el.style.zIndex = this.#where.get(id).index + 1;
         }
-      }, FLY_MS);
+      }, flyMs + LAND_MS);
     }
     this.#paintStockCount(state);
     // Drop a selection that no longer fits the state, for example after undo.
@@ -291,6 +301,8 @@ export class Board {
 
   #onPointerDown(e) {
     if (e.button !== 0 || this.#h.busy()) return;
+    // A drag whose release never arrived: put its cards back first.
+    if (this.#press?.dragging) this.#cancelDrag('its release never arrived');
     const hit = this.#hit(e.target);
     if (!hit) {
       this.clearSelection();
@@ -299,7 +311,7 @@ export class Board {
     const liftable = hit.index >= 0 && hit.pile !== this.#game.stock && this.#h.canLift(hit.pile, hit.index);
     const ids = liftable ? this.#state.piles[hit.pile].cards.slice(hit.index) : [];
     this.#press = {
-      ...hit, liftable, x: e.clientX, y: e.clientY, dragging: false, target: null,
+      ...hit, liftable, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dragging: false, target: null,
       els: ids.map((id) => this.#cards.get(id)),
       starts: ids.map((id) => parseTranslate(this.#cards.get(id))),
     };
@@ -308,7 +320,21 @@ export class Board {
 
   #onPointerMove(e) {
     const press = this.#press;
-    if (!press || !press.liftable) return;
+    if (!press || e.pointerId !== press.pointerId) return;
+    // No button held: the release happened somewhere the page didn't hear
+    // it. Finish a drag as a release here; forget a press that never moved,
+    // rather than treat it as a click.
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      if (press.dragging) this.#onPointerUp(e);
+      else this.#press = null;
+      return;
+    }
+    if (!press.liftable) return;
+    this.#follow(press, e);
+  }
+
+  // Move the lifted cards with the pointer and highlight the drop target.
+  #follow(press, e) {
     const dx = e.clientX - press.x;
     const dy = e.clientY - press.y;
     if (!press.dragging) {
@@ -334,18 +360,24 @@ export class Board {
 
   #onPointerUp(e) {
     const press = this.#press;
-    if (!press) return;
-    this.#press = null;
+    if (!press || e.pointerId !== press.pointerId) return;
     if (press.dragging) {
+      // Judge the drop where the pointer was released. If that finds no
+      // pile, use the pile that was highlighted: it is what the player saw.
+      const highlighted = press.target;
+      this.#follow(press, e);
+      const to = press.target ?? highlighted;
+      this.#press = null;
       this.#lastClick = null;
       this.#endDrag(press);
-      if (press.target !== null) {
-        this.#h.onMove({ from: press.pile, index: press.index, to: press.target });
+      if (to !== null) {
+        this.#h.onMove({ from: press.pile, index: press.index, to });
       } else {
         this.render(this.#state);
       }
       return;
     }
+    this.#press = null;
     const last = this.#lastClick;
     const isDouble = last !== null && last.pile === press.pile && last.index === press.index &&
       e.timeStamp - last.time < DOUBLE_CLICK_MS;
@@ -359,10 +391,18 @@ export class Board {
     this.#tap(press.pile, press.index);
   }
 
-  #cancelDrag() {
+  // The browser took the pointer away, for example for a system gesture.
+  #onPointerCancel(e) {
+    if (this.#press?.pointerId === e.pointerId) this.#cancelDrag('the browser sent pointercancel');
+  }
+
+  // Put the cards back. The console note is there to diagnose drags that
+  // fail for reasons the page can't see.
+  #cancelDrag(why) {
     const press = this.#press;
-    if (!press?.dragging) return;
     this.#press = null;
+    if (!press?.dragging) return;
+    console.warn(`Drag cancelled: ${why}.`);
     this.#endDrag(press);
     this.render(this.#state);
   }

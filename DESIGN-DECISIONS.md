@@ -130,6 +130,27 @@ sent it to its "best place", often the pile it had come from. The drop looked
 as if it had failed. The board now counts two clicks on the same card within
 450 ms, and a drag resets the count.
 
+## A drag ends where the window hears the release
+
+The first board listened for pointer movement and release on the board, and
+relied on pointer capture to route them there. When the card lost capture, the
+board cancelled the drag. A screen recording on 2026-12-03 showed a drag over
+a highlighted, legal pile that sent the cards back on release. Synthetic tests
+reproduced that result in two ways: capture lost during the drag, and a
+release outside the board.
+
+The board now:
+
+- Listens for movement, release, and `pointercancel` on the window, so losing
+  capture doesn't end the drag.
+- Drops on the highlighted pile if the release point finds no pile, because the
+  highlight is what the player saw.
+- Treats a mouse move with no button held as the release, for a release the
+  page never heard.
+- Logs `Drag cancelled: <reason>` or `Move rejected` to the console. The
+  recording didn't show which path failed, so the log is there to name it if
+  a drop fails again.
+
 ## Winnable deals come from a list built offline
 
 **Winnable deals only** picks from `js/winnable.js`, a list of deal numbers
@@ -174,6 +195,29 @@ Every card is an absolutely positioned element that lives for the whole deal.
 A render changes only each card's `translate`, so one CSS transition animates
 moves, undo, and automatic moves. Tall tableau piles squeeze their spacing to
 fit the window, the way a physical table runs out of room.
+
+## Automatic-move speed applies to automatic moves only
+
+**Speed of automatic moves** in Settings slows the cards that move by
+themselves. It doesn't slow the player's own moves, undo, or redo: those keep
+the 180 ms flight, so a slow setting doesn't make the game feel sluggish.
+
+- **Fast** is the original timing. Each card flies for 180 ms, and the next
+  card leaves 110 ms after the last one left, before it lands. The overlap is
+  what made a run of automatic moves hard to follow.
+- **Medium** (320 ms flight) and **Slow** (500 ms flight) let each card land
+  before the next one leaves.
+
+`main.js` defines each speed as a flight time and a gap, from one card landing
+to the next leaving. A negative gap means the cards overlap. The wait before
+the first automatic move is counted from the player's card, which takes
+180 ms, so a slow setting adds no dead pause after the player's move.
+
+The board takes the flight time as a render option and sets it on the board
+as `--fly-ms`, which the card transition reads. A card already in flight keeps
+the duration it started with, so a slow render doesn't stretch a card that is
+still moving. With reduced motion, cards don't animate and the setting has no
+effect.
 
 ## Keyboard and screen readers
 

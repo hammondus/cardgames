@@ -4,7 +4,7 @@
 
 import { GAMES, gameById } from './games/index.js';
 import { Session } from './engine.js';
-import { Board } from './board.js';
+import { Board, FLY_MS } from './board.js';
 import * as stats from './stats.js';
 import { WINNABLE } from './winnable.js';
 import { randomSeed, cardName, MAX_SEED } from './cards.js';
@@ -12,7 +12,16 @@ import { randomSeed, cardName, MAX_SEED } from './cards.js';
 const SAVE_KEY = 'cardgames.current.v1';
 const SETTINGS_KEY = 'cardgames.settings.v1';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const STEP_MS = 110; // pause between automatic moves, so each one shows
+// How automatic moves play out. `flyMs` is how long each card takes to reach
+// its pile. `gapMs` is the time from one card landing to the next card
+// leaving; below zero, the next card leaves before the last one lands. Fast is
+// the original timing. The slower speeds let each card land first, so the eye
+// can follow one card at a time.
+const AUTO_SPEEDS = {
+  fast: { flyMs: FLY_MS, gapMs: -70 },
+  medium: { flyMs: 320, gapMs: 40 },
+  slow: { flyMs: 500, gapMs: 60 },
+};
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,8 +29,10 @@ const settings = {
   game: GAMES[0].id,
   autoFoundation: true,
   winnableOnly: false,
+  autoSpeed: 'fast',
   ...readJSON(SETTINGS_KEY),
 };
+if (!Object.hasOwn(AUTO_SPEEDS, settings.autoSpeed)) settings.autoSpeed = 'fast';
 
 let session = null;
 let counted = false; // the deal has had its first move and counts as played
@@ -94,6 +105,7 @@ async function play(move) {
   const before = session.state;
   const states = session.play(move);
   if (!states) {
+    console.warn('Move rejected:', move);
     say("That move isn't allowed.");
     board.render(session.state);
     return;
@@ -104,7 +116,7 @@ async function play(move) {
     clock.since = performance.now();
   }
   say(describeMove(before, move, states.length - 1));
-  await animate(states);
+  await animate(states, 1);
   afterChange();
 }
 
@@ -125,12 +137,19 @@ function autoMove(p, index) {
   else say('Those cards have nowhere to go.');
 }
 
-async function animate(states) {
+// Show each state in turn. The states from index `autoFrom` on are automatic
+// moves, paced by the speed setting. The player's own move always takes
+// FLY_MS, so a slow setting doesn't make the game feel sluggish to play.
+async function animate(states, autoFrom) {
   busy = true;
-  const pause = reducedMotion.matches ? 0 : STEP_MS;
+  const speed = AUTO_SPEEDS[settings.autoSpeed];
+  let flyMs = FLY_MS; // how long the previous card takes to land
   for (const [i, state] of states.entries()) {
-    if (i > 0 && pause) await new Promise((r) => setTimeout(r, pause));
-    board.render(state);
+    if (i > 0 && !reducedMotion.matches) {
+      await new Promise((r) => setTimeout(r, Math.max(0, flyMs + speed.gapMs)));
+    }
+    flyMs = i >= autoFrom ? speed.flyMs : FLY_MS;
+    board.render(state, { flyMs });
   }
   busy = false;
 }
@@ -322,19 +341,27 @@ function setUp() {
   $('hint').addEventListener('click', hint);
 
   const auto = $('auto-foundation');
+  const speed = $('auto-speed');
   const winnable = $('winnable-only');
   auto.checked = settings.autoFoundation;
+  speed.value = settings.autoSpeed;
+  speed.disabled = !auto.checked;
   winnable.checked = settings.winnableOnly;
   auto.addEventListener('change', async () => {
     settings.autoFoundation = auto.checked;
     session.autoFoundation = auto.checked;
+    speed.disabled = !auto.checked;
     saveSettings();
     // Turned on mid-game: make the moves that are now due.
     const states = auto.checked ? session.settle() : null;
     if (states) {
-      await animate(states);
+      await animate(states, 0);
       afterChange();
     }
+  });
+  speed.addEventListener('change', () => {
+    settings.autoSpeed = speed.value;
+    saveSettings();
   });
   winnable.addEventListener('change', () => {
     settings.winnableOnly = winnable.checked;
