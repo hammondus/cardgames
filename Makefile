@@ -57,9 +57,10 @@ icons: ## render the PNG icons from icons/icon.svg (macOS)
 clean: ## remove build output
 	rm -rf $(BIN) $(DIST)
 
-# Regenerates js/winnable.js. It takes about 40 minutes, most of it on deals the
-# solver can't settle within its budget. To rebuild some games only, run
-# `node tools/find-winnable.js 200 20000 <game id> ...`.
+# Regenerates js/winnable.js. Most of the time goes on deals the solver can't
+# settle within its budget. At 200 deals and 20,000 nodes the build took about
+# 40 minutes; the time at the current settings hasn't been measured. To
+# rebuild some games only, run `node tools/find-winnable.js 400 30000 <game id> ...`.
 # Arguments: deals per game, then the solver's node budget per deal.
 winnable: ## rebuild the list of proven-winnable deals
 	node tools/find-winnable.js 400 30000

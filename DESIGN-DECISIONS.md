@@ -368,11 +368,12 @@ Forty Thieves deal can take seconds, which is too slow at the moment you press
   needed 1,843 deals for 200.
 - The generator stops a game after 5,000 deals, so a game whose deals are
   seldom winnable gets a shorter list instead of a build that never ends.
-  Golf, the slowest, needs about 4,100. A first cap of 3,000 cut Golf's list
-  to 136 deals.
+  Golf, the slowest, needed about 4,100 deals for 200. A first cap of 3,000
+  cut Golf's list to 136 deals. At 400 deals and 30,000 positions, Golf
+  reaches the cap with 285.
 - `tools/find-winnable.js` takes game ids after its two numbers, to rebuild
-  only those lists and keep the rest, because the whole build takes about 40
-  minutes.
+  only those lists and keep the rest, because the whole build is slow: about
+  40 minutes at 200 deals and 20,000 positions.
 - The 2026-12-05 build, at 20,000 positions, needed this many deals to find
   200 winnable ones: Baker's Dozen 1143, Canfield 359, Diamond Mine 710, Forty
   Thieves 1725, FreeCell 238, Golf 4116, Klondike 340, Klondike (deal three)
@@ -380,6 +381,12 @@ Forty Thieves deal can take seconds, which is too slow at the moment you press
   1843, Spider (one suit) 204, Spider (two suits) 1302, and Yukon 378. It took
   about 41 minutes. The slowest were Spider (two suits) at 11 minutes and
   Klondike (no redeal) at 9.
+- A later build, at 30,000 positions, needed this many deals to find 400
+  winnable ones: Baker's Dozen 2041, Canfield 749, Diamond Mine 1352, Forty
+  Thieves 3350, FreeCell 457, Klondike 641, Klondike (deal three) 581,
+  Klondike (no redeal) 3546, Klondike (unlimited redeals) 541, Scorpion
+  3453, Spider (one suit) 406, Spider (two suits) 2249, and Yukon 678. Golf
+  stopped at the 5,000-deal cap with 285. Its time wasn't recorded.
 
 ## Deals are numbered
 

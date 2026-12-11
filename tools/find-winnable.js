@@ -5,12 +5,13 @@
 // Usage: node tools/find-winnable.js [count] [maxNodes] [game id ...]
 //
 // With game ids, it rebuilds only those games' lists and keeps the others
-// from the current file. The whole build takes about 40 minutes.
+// from the current file. At 200 deals and 20,000 nodes, the whole build took
+// about 40 minutes; the time at the current defaults hasn't been measured.
 //
 // It tries deals 1, 2, 3, ... until it has `count` winnable deals per game,
 // or has tried MAX_TRIED deals, so a game whose deals are seldom winnable
 // gets a shorter list rather than a build that never ends. Golf, the
-// slowest, needs about 4,100 deals for 200.
+// slowest, needed about 4,100 deals for 200 at 20,000 nodes.
 // A game that sets `winnableList: false` gets no list: the solver can't prove
 // its deals winnable within the budget.
 // Each deal gets `maxNodes` positions of search. A deal the solver can't
@@ -23,8 +24,8 @@ import { GAMES } from '../js/games/index.js';
 import { WINNABLE } from '../js/winnable.js';
 import { solve } from '../js/solver.js';
 
-const count = Number(process.argv[2] ?? 200);
-const maxNodes = Number(process.argv[3] ?? 20_000);
+const count = Number(process.argv[2] ?? 400);
+const maxNodes = Number(process.argv[3] ?? 30_000);
 const out = new URL('../js/winnable.js', import.meta.url);
 const MAX_TRIED = 5000;
 const only = process.argv.slice(4);
