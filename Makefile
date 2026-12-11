@@ -62,7 +62,7 @@ clean: ## remove build output
 # `node tools/find-winnable.js 200 20000 <game id> ...`.
 # Arguments: deals per game, then the solver's node budget per deal.
 winnable: ## rebuild the list of proven-winnable deals
-	node tools/find-winnable.js 200 20000
+	node tools/find-winnable.js 400 30000
 
 docker-build: ## check that the image builds
 	docker compose build --pull
