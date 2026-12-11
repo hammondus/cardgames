@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { CLUBS, DIAMONDS, HEARTS, SPADES, suit } from '../js/cards.js';
 import { spider, spiderTwoSuits, spiderOneSuit, spiderette } from '../js/games/spider.js';
 import { c, piles, suitRun } from './helpers.js';
+import { deadReason, hint } from '../js/advice.js';
 
 const sp = ({ stock = [], foundations = [], tableau = [] }) => piles([
   { cards: stock, down: stock.length },
@@ -96,4 +97,33 @@ test('Spider: score counts pairs in suit, and a win is every suit complete', () 
   ]);
   assert.equal(spider.score(won), 96);
   assert.equal(spider.isWon(won), true);
+});
+
+// A dead-game check that ignored the deal called this dead: nothing can turn
+// a card over, but a king can fill the empty pile, and then the stock deals.
+test('Spider: a game that can fill its empty pile and deal is not dead', () => {
+  const s = sp({
+    stock: Array.from({ length: 10 }, () => c(SPADES, 5)),
+    tableau: [
+      ...Array.from({ length: 9 }, () => ({ cards: [c(SPADES, 7), c(SPADES, 1), c(SPADES, 13)], down: 1 })),
+      [],
+    ],
+  });
+  assert.equal(deadReason(spiderOneSuit, s), null);
+  const h = hint(spiderOneSuit, s);
+  assert.equal(h.move.to, 18);
+  assert.ok(spiderOneSuit.stockMove(spiderOneSuit.move(s, h.move)));
+});
+
+// With fewer cards on the table than piles, no move fills them all, so the
+// stock can never deal again.
+test('Spider: a game that can never fill its empty piles is dead', () => {
+  const s = sp({
+    stock: Array.from({ length: 10 }, () => c(SPADES, 5)),
+    tableau: [
+      [c(SPADES, 9), c(SPADES, 1)],
+      ...Array.from({ length: 9 }, () => []),
+    ],
+  });
+  assert.ok(deadReason(spiderOneSuit, s));
 });

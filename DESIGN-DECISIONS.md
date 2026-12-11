@@ -250,7 +250,10 @@ the next dead end shows it again.
 - Otherwise, a breadth-first search tries every series of moves for one that
   ends in progress. It stops at a move that turns a card over, so it never
   needs a face-down card, and it runs only once the stock can neither deal
-  nor redeal. The search has a budget of 4,000 positions, about 70 ms at worst. If
+  nor redeal. A move that lets the stock deal again also counts as progress:
+  Spider refuses to deal while a pile is empty, so filling that pile is a way
+  forward. An earlier version left this out and called live Spider games
+  dead. The search has a budget of 4,000 positions, about 70 ms at worst. If
   it runs out, the page says nothing: it calls a game dead only when it has
   proved it.
 - Scorpion's progress is a card turned over or one more pair built in suit,

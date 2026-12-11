@@ -110,7 +110,12 @@ export function hint(game, state, visited = new Set()) {
 // budget. It never deals from the stock, and it stops at a progress move, so
 // it never needs to know a face-down card: in Diamond Mine, turning a card
 // over is a progress move.
+//
+// A move that lets the stock deal when it couldn't before also counts as
+// progress. Spider deals only when no pile is empty, so filling the last
+// empty pile is a way forward even if it turns nothing over.
 function pathToProgress(game, state, budget = SEARCH_NODES, visited = new Set()) {
+  const couldDeal = Boolean(game.stockMove?.(state));
   const seen = new Set([...visited, game.key(state)]);
   budget += seen.size;
   let frontier = [{ state, path: [] }];
@@ -131,7 +136,7 @@ function pathToProgress(game, state, budget = SEARCH_NODES, visited = new Set())
         const k = game.key(t);
         // settle returns its argument when no automatic move runs. An
         // automatic move is a foundation move, so it is progress too.
-        if (game.isProgressMove(s, m) || t !== moved) {
+        if (game.isProgressMove(s, m) || t !== moved || (!couldDeal && game.stockMove?.(t))) {
           // Progress back to a position already reached in this deal is no
           // way forward. In Baker's Dozen, a card can come down from a
           // foundation and go up again.
@@ -152,9 +157,10 @@ function pathToProgress(game, state, budget = SEARCH_NODES, visited = new Set())
 // Why the game can't move forward any more, or null if it can (or might).
 //
 // A game's quick rule goes first. Otherwise, while the stock can deal or
-// redeal, the game can always go on. Then the search tries every series of moves. If it
-// runs out of budget, the answer is null: the page says a game is dead only
-// when it has proved it.
+// redeal, the game can always go on. Then the search tries every series of
+// moves, including those that let the stock deal again. If it runs out of
+// budget, the answer is null: the page says a game is dead only when it has
+// proved it.
 export function deadReason(game, state) {
   if (game.isWon(state)) return null;
   const quick = game.deadReason?.(state);
