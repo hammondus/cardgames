@@ -7,7 +7,7 @@
 // can come back to the tableau.
 
 import { shuffledDeck, pile, moveCards, top, isEmpty, faceChar, suit, rank } from '../cards.js';
-import { fitsFoundation, foundationRanks, allMoves, solverOrder } from './common.js';
+import { fitsFoundation, foundationRanks, allMoves, solverOrder, twoBands } from './common.js';
 
 const FOUNDATIONS = [0, 1, 2, 3];
 const TABLEAU = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -128,6 +128,12 @@ const game = {
       ...FOUNDATIONS.map((_, i) => ({ kind: 'foundation', x: 4.5 + i, y: 0, fan: 'none' })),
       ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: i, y: 1, fan: 'down' })),
     ],
+    narrow: {
+      width: 7,
+      rows: 1,
+      bands: 2,
+      piles: [...FOUNDATIONS.map((_, i) => ({ x: 1.5 + i, y: 0 })), ...twoBands(TABLEAU.length, 7)],
+    },
   },
   pileName(p) {
     if (isFoundation(p)) return `Foundation ${p + 1}`;

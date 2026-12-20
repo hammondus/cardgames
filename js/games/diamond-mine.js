@@ -11,6 +11,7 @@ import {
   shuffledDeck, pile, moveCards, isRun, top, isEmpty,
   suit, rank, faceChar, cardName, DIAMONDS,
 } from '../cards.js';
+import { twoBands } from './common.js';
 
 const FOUNDATION = 0;
 const TABLEAU = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -282,6 +283,7 @@ export default {
       { kind: 'foundation', x: 6, y: 0, fan: 'none', mark: DIAMONDS },
       ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: i, y: 1, fan: 'down' })),
     ],
+    narrow: { width: 7, rows: 1, bands: 2, piles: [{ x: 3, y: 0 }, ...twoBands(TABLEAU.length, 7)] },
   },
   pileName(p) {
     return p === FOUNDATION ? 'Diamond foundation' : `Tableau pile ${p}`;

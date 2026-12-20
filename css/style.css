@@ -34,9 +34,13 @@
 
 * { box-sizing: border-box; }
 
+/* The body fills the window by its edges, not by 100dvh. In a Home Screen
+ * app with a translucent status bar, iOS made 100dvh shorter than the screen
+ * by about the status bar's height, which left an empty band at the bottom. */
 body {
+  position: fixed;
+  inset: 0;
   margin: 0;
-  height: 100dvh;
   overscroll-behavior: none;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -140,9 +144,55 @@ button, select, input {
 
 .menu button:active { background: #2f5268; }
 
+/* The picker is drawn by the page, like the buttons beside it, with its own
+ * arrow. iOS drew the native control blurred in the Home Screen app. Tapping
+ * it still opens the system's own list. */
 .game-pick select {
+  appearance: none;
+  padding-inline-end: 2rem;
   font-weight: 600;
-  background: #1d3647;
+  text-overflow: ellipsis;
+  background: #1d3647 no-repeat right 0.625rem center / 0.75rem
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23dde7ee' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+
+/* ----- Phones -----
+ *
+ * On a phone, the toolbar wrapped onto three rows. Instead, New deal,
+ * Restart, Redo, and Rules move into Menu, and one row keeps the game picker,
+ * Undo, Hint, and Menu, with the picker taking the width left over. A phone
+ * held upright is at most about 440 px wide, and an iPad mini held upright is
+ * 744 px, where the full toolbar's two rows are kept (see DESIGN-DECISIONS.md).
+ * A phone on its side is about 850 px wide, but it has no height to spare, so
+ * a short window gets the one-row toolbar too.
+ *
+ * The bar spans the window, so the window's width is the bar's. A container
+ * query can't restyle the bar itself, and the bar's gap and wrapping change
+ * here. */
+.compact-only { display: none; }
+
+@media (width < 600px) or (height < 500px) {
+  .bar {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  /* No wider than the full toolbar's picker, on a phone on its side. */
+  .game-pick {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 16rem;
+  }
+
+  .game-pick select { width: 100%; }
+
+  .actions {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+
+  .wide-only { display: none; }
+  .compact-only { display: revert; }
 }
 
 :focus-visible {
@@ -173,6 +223,19 @@ button, select, input {
 .update {
   margin: 0;
   color: var(--ink);
+}
+
+/* On a phone held upright, the message takes a line of its own, kept even
+ * when it is empty, so the board's height doesn't change each time a message
+ * comes and goes. A phone on its side has room for it beside the counts. */
+@media (width < 600px) {
+  .status { gap: 0 0.75rem; }
+
+  .message {
+    flex-basis: 100%;
+    min-height: 1lh;
+    margin: 0;
+  }
 }
 
 /* ----- Table and board ----- */
@@ -252,7 +315,9 @@ button, select, input {
   position: absolute;
   top: calc(var(--card-w) * 0.04);
   left: calc(var(--card-w) * 0.07);
-  font-size: calc(var(--card-w) * 0.2);
+  /* At least 12 px, so the index stays legible on a phone's small cards. A
+   * fanned pile shows little more than this line of each card. */
+  font-size: max(calc(var(--card-w) * 0.2), 12px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;

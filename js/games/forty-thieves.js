@@ -10,7 +10,7 @@ import {
   shuffledDeck, pile, moveCards, isRun, top, isEmpty,
   suit, rank, face, faceChar,
 } from '../cards.js';
-import { stockMove } from './common.js';
+import { stockMove, twoBands } from './common.js';
 
 const STOCK = 0;
 const WASTE = 1;
@@ -288,6 +288,19 @@ export default {
       ...FOUNDATIONS.map((_, i) => ({ kind: 'foundation', x: 3 + i, y: 0, fan: 'none' })),
       ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: 0.5 + i, y: 1, fan: 'down' })),
     ],
+    // The eight foundations take two rows of four, to the right of the stock
+    // and waste.
+    narrow: {
+      width: 7,
+      rows: 2,
+      bands: 2,
+      piles: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        ...FOUNDATIONS.map((_, i) => ({ x: 3 + (i % 4), y: Math.floor(i / 4) })),
+        ...twoBands(TABLEAU.length, 7),
+      ],
+    },
   },
   pileName(p) {
     if (p === STOCK) return 'Stock';

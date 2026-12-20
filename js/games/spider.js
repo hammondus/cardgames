@@ -19,7 +19,7 @@
 // cards: two decks, or the hearts and spades of four, or the spades of eight.
 
 import { shuffled, pile, moveCards, top, isEmpty, isRun, rank, suit, CLUBS, DIAMONDS, HEARTS, SPADES } from '../cards.js';
-import { allMoves, solverOrder, pileKey, tableauDeal, playTableauDeal, suitPairs } from './common.js';
+import { allMoves, solverOrder, pileKey, tableauDeal, playTableauDeal, suitPairs, twoBands } from './common.js';
 
 const STOCK = 0;
 
@@ -215,6 +215,19 @@ function makeGame({ id, name, ids, sizes, foundations: nFoundations, summary, ca
         ...FOUNDATIONS.map((_, i) => ({ kind: 'foundation', x: TABLEAU.length - nFoundations + i, y: 0, fan: 'none' })),
         ...TABLEAU.map((_, i) => ({ kind: 'tableau', x: i, y: 1, fan: 'down' })),
       ],
+      // Spider's 10 piles need two bands on a narrow screen; Spiderette's 7
+      // fit in one row. The foundations overlap to fit beside the stock: each
+      // holds a finished suit, so only its top card's corner needs to show.
+      narrow: TABLEAU.length < 10 ? undefined : {
+        width: 7,
+        rows: 1,
+        bands: 2,
+        piles: [
+          { x: 0, y: 0 },
+          ...FOUNDATIONS.map((_, i) => ({ x: 1.5 + (i * 4.5) / (nFoundations - 1), y: 0 })),
+          ...twoBands(TABLEAU.length, 7),
+        ],
+      },
     },
     pileName(p) {
       if (p === STOCK) return 'Stock';

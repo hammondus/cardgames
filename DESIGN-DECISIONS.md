@@ -501,6 +501,70 @@ smaller cards with room for long piles.
   `@media (hover: hover)`. On a touch screen, `:hover` stays on the last
   button tapped.
 
+## Phones
+
+On an iPhone held upright (393 points wide), the 13 columns of Diamond Mine
+and Baker's Dozen fit only at 25 px a card. The board doesn't size cards below
+36 px, so the columns ran off both edges. Spider (10 columns) and Forty
+Thieves (11) overflowed too. The games with 7 or 8 columns already fit, at
+39 to 47 px.
+
+- **Two bands.** Each of the four wide games has a second layout,
+  `layout.narrow`, that splits its tableau into two bands, one above the
+  other, 7 columns wide. A band layout gives the positions only; each pile
+  keeps its kind, fan, and mark from the game's own layout. The rest of the
+  code reads only kinds from a layout, so the rules, hints, and solver don't
+  know which layout is showing.
+- **The board chooses the layout by card size.** It measures both layouts on
+  every render and uses the one that gives larger cards, with no media query.
+  Rotating the device switches layouts on the next render, which the resize
+  already triggers. On a phone held upright the bands win, at about 47 px
+  cards instead of 25. On a phone on its side the single row wins. On an iPad
+  mini held upright the bands also win: Diamond Mine's cards grow from 48 px
+  to about 88 px, with less height for each pile.
+- **Each band has its own floor.** A fanned pile squeezes to fit the space
+  above the band below it, not the bottom of the board.
+- **Alternatives considered.** Asking the player to rotate the phone was the
+  least work, but the wide games then can't be played upright. Fitting all 13
+  columns at about 28 px with a larger corner index keeps one layout, but the
+  cards are well under the 44 px touch size. iOS ignores the manifest's
+  `orientation`, so the page can't lock the phone to landscape.
+- **Spider's foundations overlap.** Spider's eight foundations sit beside the
+  stock, each 0.64 of a column from the last. A foundation holds a finished
+  suit, and only its king's corner needs to show.
+- **A floor on the corner index and the row gap.** The card's corner index is
+  at least 12 px, which on a 47 px card is a quarter larger than its usual
+  fifth of the card width. The gap between rows is at least 22 px, so the
+  count under a stock doesn't overlap the row below. Neither changes cards
+  60 px or wider.
+- **A one-row toolbar.** Below 600 px wide, or 500 px high, **New deal**,
+  **Restart**, **Redo**, and **Rules** move into **Menu**, and the toolbar
+  keeps the game list, **Undo**, **Hint**, and **Menu** on one row. The play
+  buttons in the menu click their hidden toolbar buttons, so each action has
+  one handler, and they copy the toolbar buttons' disabled state. The iPad
+  mini held upright (744 px) keeps the full toolbar on two rows, for the
+  reasons in the toolbar notes above. A phone on its side is about 850 px
+  wide but short, so the height test gives it the one-row toolbar.
+- **The message line.** On a phone held upright, the status message has a line
+  of its own, kept even when it is empty. Otherwise the board would change
+  height each time a message came or went.
+- **The game list is drawn by the page.** In the Home Screen app on a recent
+  iOS, the native list drew blurred. With `appearance: none` the page draws
+  it, with its own arrow, like the buttons beside it. Tapping it still opens
+  the system's own list. `appearance: base-select` would also restyle that
+  list, but would replace the iOS picker wheel with a web-drawn menu.
+- **The body is fixed to the window's edges.** In the Home Screen app with a
+  translucent status bar, iOS made `100dvh` shorter than the screen by about
+  the status bar's height, which left an empty band below the status line.
+  The body now uses `position: fixed; inset: 0`, so its size comes from the
+  window's edges, not from a viewport unit.
+
+As of 2026-12-20, the layouts and toolbar were checked in Safari on the iOS
+17.5 simulator (iPhone 15, 393 points wide) and in Chrome frames of phone
+size. The blurred game list and the empty band appear only in the Home Screen
+app on a newer iOS, which this machine can't run, so those two fixes are
+unconfirmed until they are checked on a phone.
+
 ## Offline play
 
 The game is a Progressive Web App (PWA): you add it to the Home Screen, and

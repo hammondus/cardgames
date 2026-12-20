@@ -8,7 +8,9 @@
 
 export function setUpMenu(button, menu) {
   const group = menu.querySelector('[focusgroup]');
-  const items = () => [...group.querySelectorAll('button:not(:disabled)')];
+  // Items the stylesheet hides, such as those for a wide toolbar, are left
+  // out of arrow-key movement.
+  const items = () => [...group.querySelectorAll('button:not(:disabled)')].filter((b) => b.checkVisibility());
   // Set when the keyboard opens the menu. A tap or click leaves focus on the
   // button, as a native menu does.
   let enterOnOpen = false;

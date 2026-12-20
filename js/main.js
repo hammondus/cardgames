@@ -285,6 +285,8 @@ function showStatus() {
   $('undo').disabled = session.steps.length === 0 || session.isWon;
   $('redo').disabled = session.redoSteps.length === 0;
   $('restart').disabled = session.steps.length === 0;
+  // Menu items that stand in for toolbar buttons follow their state.
+  for (const item of document.querySelectorAll('[data-for]')) item.disabled = $(item.dataset.for).disabled;
   showClock();
 }
 
@@ -367,6 +369,9 @@ function setUp() {
   $('redo').addEventListener('click', redo);
   $('hint').addEventListener('click', hint);
   setUpMenu($('menu-button'), $('menu'));
+  for (const item of document.querySelectorAll('[data-for]')) {
+    item.addEventListener('click', () => $(item.dataset.for).click());
+  }
   // The game is saved after every move. Saving again keeps the time on the
   // clock since the last move.
   $('reload').addEventListener('click', () => {

@@ -26,20 +26,26 @@
     </label>
 
     <div class="actions" role="toolbar" aria-label="Play">
-      <button type="button" id="new-deal" aria-keyshortcuts="N">New deal</button>
-      <button type="button" id="restart">Restart</button>
+      <button type="button" id="new-deal" class="wide-only" aria-keyshortcuts="N">New deal</button>
+      <button type="button" id="restart" class="wide-only">Restart</button>
       <button type="button" id="undo" aria-keyshortcuts="Meta+Z Control+Z">Undo</button>
-      <button type="button" id="redo" aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z">Redo</button>
+      <button type="button" id="redo" class="wide-only" aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z">Redo</button>
       <button type="button" id="hint" aria-keyshortcuts="H">Hint</button>
     </div>
 
     <div class="actions more">
-      <button type="button" command="show-modal" commandfor="rules-dialog">Rules</button>
+      <button type="button" class="wide-only" command="show-modal" commandfor="rules-dialog">Rules</button>
       <button type="button" id="menu-button" class="menu-button" aria-haspopup="menu" aria-expanded="false"
         commandfor="menu" command="toggle-popover">Menu</button>
     </div>
     <div id="menu" class="menu" popover="auto">
       <div focusgroup="menu nomemory" aria-labelledby="menu-button">
+        <!-- On a narrow toolbar, these items stand in for the toolbar buttons
+             that don't fit. Each data-for names the button it clicks. -->
+        <button type="button" class="compact-only" data-for="new-deal">New deal</button>
+        <button type="button" class="compact-only" data-for="restart">Restart</button>
+        <button type="button" class="compact-only" data-for="redo">Redo</button>
+        <button type="button" class="compact-only" command="show-modal" commandfor="rules-dialog">Rules</button>
         <button type="button" command="show-modal" commandfor="deal-dialog">Choose deal</button>
         <button type="button" command="show-modal" commandfor="stats-dialog">Statistics</button>
         <button type="button" command="show-modal" commandfor="settings-dialog">Settings</button>

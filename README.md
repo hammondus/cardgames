@@ -6,7 +6,7 @@ rules of GNOME AisleRiot. Klondike comes in four versions, which differ in how
 the stock deals, and Spider in three, with four, two, or one suit. There are
 no dependencies. The game installs as an app and plays offline.
 
-## Play on an iPad
+## Play on an iPad or iPhone
 
 To install the game as an app:
 

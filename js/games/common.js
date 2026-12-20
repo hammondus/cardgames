@@ -177,3 +177,16 @@ export function suitPairs(p) {
   }
   return n;
 }
+
+// Positions for a layout's `narrow` form, which splits a row of tableau piles
+// into two bands, one above the other: the first half, rounded up, in the top
+// band. Each band is centred in `width` columns. A phone held upright is too
+// narrow for 10 or more piles side by side at a size a finger can pick.
+export function twoBands(count, width) {
+  const first = Math.ceil(count / 2);
+  return Array.from({ length: count }, (_, i) => {
+    const band = i < first ? 0 : 1;
+    const inBand = band === 0 ? first : count - first;
+    return { x: (width - inBand) / 2 + (band === 0 ? i : i - first), band };
+  });
+}

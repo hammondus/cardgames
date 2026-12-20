@@ -42,6 +42,8 @@ export class Board {
   #focus = []; // pile -> focus button
   #where = new Map(); // id -> { pile, index }
   #m = null; // metrics from #measure
+  #narrow = null; // pile -> spec in the game's narrow layout, if it has one
+  #specs = []; // pile -> spec in the layout in use
   #extents = []; // pile -> { x, y, w, h, topX, topY }
   #selection = null; // { pile, index }
   #press = null;
@@ -78,6 +80,8 @@ export class Board {
     // from a game with more piles made the drop search ask the rules about
     // piles that don't exist, which threw on every drag.
     this.#extents = [];
+    const { narrow } = game.layout;
+    this.#narrow = narrow ? game.layout.piles.map((spec, p) => ({ ...spec, ...narrow.piles[p] })) : null;
     const slots = game.layout.piles.map((spec, p) => {
       const el = document.createElement('div');
       el.className = `slot ${spec.kind}`;
@@ -127,7 +131,7 @@ export class Board {
     this.#root.style.setProperty('--fly-ms', `${flyMs}ms`);
     const flying = [];
     state.piles.forEach((pile, p) => {
-      const spec = this.#game.layout.piles[p];
+      const spec = this.#specs[p];
       const pos = this.#pilePositions(pile, spec, p);
       pile.cards.forEach((id, index) => {
         const el = this.#cards.get(id);
@@ -143,7 +147,7 @@ export class Board {
         el.style.zIndex = flies ? 500 + index : index + 1;
       });
       const slot = this.#slots[p];
-      slot.style.translate = `${this.#m.x(spec.x)}px ${this.#m.y(spec.y)}px`;
+      slot.style.translate = `${this.#m.x(spec.x)}px ${this.#m.top(spec)}px`;
       this.#paintMark(slot, state, p, spec);
       const e = this.#extents[p];
       const btn = this.#focus[p];
@@ -194,31 +198,51 @@ export class Board {
 
   // ----- Layout ---------------------------------------------------------------
 
+  // Choose the layout and size the cards. A game with a narrow layout uses it
+  // when it gives larger cards than the game's own, as on a phone held
+  // upright.
   #measure() {
-    const { width: cols, rows } = this.#game.layout;
     const W = this.#root.clientWidth;
     const H = this.#root.clientHeight;
-    // Leave room for a tableau about three cards tall below the top row(s).
-    const byWidth = W / (cols * PITCH + 0.4);
-    const byHeight = H / (CARD_RATIO * (rows - 1 + 0.2 * (rows - 1) + 3.2));
-    const w = Math.floor(Math.max(36, Math.min(byWidth, byHeight, 150)));
+    let layout = this.#game.layout;
+    let fit = cardWidth(layout, W, H);
+    this.#specs = layout.piles;
+    const narrowFit = layout.narrow ? cardWidth(layout.narrow, W, H) : 0;
+    if (narrowFit > fit) {
+      layout = layout.narrow;
+      fit = narrowFit;
+      this.#specs = this.#narrow;
+    }
+    const { width: cols, rows, bands = 0 } = layout;
+    const w = Math.floor(Math.max(36, fit));
     const h = Math.round(w * CARD_RATIO);
     const pitch = w * PITCH;
     const left = (W - (cols - 1) * pitch - w) / 2;
     const pad = Math.round(w * 0.2);
-    const rowGap = h * 0.2;
+    // At least 22 px, so the count under a stock clears the row below on
+    // small cards.
+    const rowGap = Math.max(h * 0.2, 22);
+    // Bands share the height below the fixed rows equally.
+    const bandsTop = pad + rows * (h + rowGap);
+    const bandH = bands > 0 ? (H - bandsTop) / bands : 0;
+    const bandTop = (b) => bandsTop + b * bandH;
     this.#root.style.setProperty('--card-w', `${w}px`);
     return {
       w, h, pitch, pad, W, H,
       x: (col) => Math.round(left + col * pitch),
-      y: (row) => Math.round(pad + row * (h + rowGap)),
+      // Where a pile's first card sits.
+      top: (spec) => Math.round(spec.band === undefined ? pad + spec.y * (h + rowGap) : bandTop(spec.band)),
+      // How far down a fanned pile may reach: the band below, or the bottom
+      // of the board.
+      bottom: (spec) =>
+        spec.band === undefined || spec.band === bands - 1 ? H - pad : Math.round(bandTop(spec.band + 1) - rowGap),
     };
   }
 
   #pilePositions(pile, spec, p) {
     const m = this.#m;
     const x0 = m.x(spec.x);
-    const y0 = m.y(spec.y);
+    const y0 = m.top(spec);
     const n = pile.cards.length;
     const pos = [];
     if (spec.fan === 'down') {
@@ -226,7 +250,7 @@ export class Board {
       const upGaps = Math.max(0, n - down - 1);
       let downStep = m.h * 0.1;
       let upStep = Math.max(m.h * 0.24, coarsePointer.matches ? TOUCH_FAN_PX : 0);
-      const room = Math.max(0, m.H - y0 - m.h - m.pad);
+      const room = Math.max(0, m.bottom(spec) - y0 - m.h);
       if (down * downStep + upGaps * upStep > room) {
         // Squeeze the face-down cards first, to a sliver each: nobody picks
         // one. A sliver is the least they get unless the pile can't fit even
@@ -577,6 +601,16 @@ function makeCard(id) {
   face.append(index, center, foot);
   el.append(face);
   return el;
+}
+
+// The card width that fits `layout` in a W × H board, before rounding and
+// limits. Each fixed row needs a card and a gap. The last row, or each band
+// when there are bands, needs room for a pile about three cards tall.
+function cardWidth({ width: cols, rows, bands = 0 }, W, H) {
+  const byWidth = W / (cols * PITCH + 0.4);
+  const fixed = bands > 0 ? rows : rows - 1;
+  const byHeight = H / (CARD_RATIO * (fixed * 1.2 + Math.max(bands, 1) * 3.2));
+  return Math.min(byWidth, byHeight, 150);
 }
 
 function parseTranslate(el) {
