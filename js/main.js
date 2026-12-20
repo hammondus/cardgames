@@ -14,6 +14,9 @@ import { setUpOffline } from './offline.js';
 const SAVE_KEY = 'cardgames.current.v1';
 const SETTINGS_KEY = 'cardgames.settings.v1';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// How long a winning move's last card can take to land, at the slowest
+// automatic-move speed, with a margin. The cards fly off after that.
+const SETTLE_MS = 600;
 // How automatic moves play out. `flyMs` is how long each card takes to reach
 // its pile. `gapMs` is the time from one card landing to the next card
 // leaving; below zero, the next card leaves before the last one lands. Fast is
@@ -204,7 +207,7 @@ function hint() {
   say(`Move ${what} to ${game.pileName(move.to)}.`);
 }
 
-function afterChange() {
+async function afterChange() {
   if (session.isWon) {
     stopClock();
     stats.recordWin(session.game.id, { score: session.score, ms: clock.ms });
@@ -212,12 +215,25 @@ function afterChange() {
     showStatus();
     $('won-summary').textContent =
       `Score ${session.score} of ${session.game.maxScore}, in ${plural(session.moveCount, 'move')} and ${formatTime(clock.ms)}.`;
-    $('won-dialog').showModal();
+    const won = session;
+    await celebrate(won);
+    // A new deal started during the celebration replaces the won deal.
+    if (session === won) $('won-dialog').showModal();
     return;
   }
   save();
   showStatus();
   checkDead();
+}
+
+// The cards fly off the table, then the win dialog opens. With reduced
+// motion, the dialog opens at once.
+async function celebrate(won) {
+  if (reducedMotion.matches) return;
+  busy = true;
+  await new Promise((r) => setTimeout(r, SETTLE_MS));
+  if (session === won) await board.flyAway();
+  busy = false;
 }
 
 // Tell the player once when the game can't go any further. After an undo
@@ -449,6 +465,7 @@ function setUp() {
 
   $('won-dialog').addEventListener('close', (e) => {
     if (e.target.returnValue === 'new') start(session.game.id, newSeed(session.game));
+    else board.landCards();
     e.target.returnValue = '';
   });
 

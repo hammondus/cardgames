@@ -84,6 +84,7 @@ To release a change, push it to GitHub, then run `make deploy` on the server.
 | `js/board.js` | Drawing the table, and pointer and keyboard input. |
 | `js/main.js` | The toolbar, dialogs, status line, and settings. |
 | `js/solver.js` | The search that proves deals winnable. |
+| `js/celebrate.js` | The paths the cards take off the table when you win. |
 | `tools/` | The local server, the service-worker stamp, and the winnable-deal generator. |
 | `Dockerfile`, `compose.yaml` | The deployed site: nitro on distroless, behind Nginx Proxy Manager. |
 | `test/` | Tests: `games.test.js` runs on every game, and each game added later has its own file of rule tests. |

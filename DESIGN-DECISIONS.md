@@ -424,6 +424,40 @@ in, centred under the top row. The extra half column makes cards about 5%
 smaller where the board's width sets their size, as on an iPad mini held
 upright (74 px instead of 78 px).
 
+## Winning: the cards fly off the table
+
+When a deal is won, the cards leave the table one at a time, each tossed to
+one side with a small hop, then falling and spinning off the bottom of the
+board. The win dialog opens when the last card has gone.
+
+- **The real cards move.** The board animates the existing card elements
+  with `element.animate()`, on `translate` and `rotate` only, which the
+  browser can run without laying out the page again. Nothing is drawn on a
+  canvas, so card faces are drawn in one place only. Cards that bounce and
+  leave trails were considered; the trails need a canvas and a second way to
+  draw a card, and the look is that of the best-known solitaire game.
+- **The path is arithmetic, kept apart.** `js/celebrate.js` works out each
+  card's path as keyframes and has no access to the page, so the Node tests
+  check it: each flight starts at the card, never rises above the board's top
+  edge, which clips it, and ends a fifth of a card below the bottom edge, so a
+  spinning card's corners don't show.
+- **Order and timing.** The top card of each pile leaves first, then the next
+  card down of each, so the piles empty together; this works wherever the
+  cards end, such as Golf's waste pile. The cards leave over about 1.3
+  seconds, so 52 and 104 cards take about the same time, and the whole
+  celebration lasts about 2.5 seconds. It starts 600 ms after the winning
+  move, which is how long that move's last card can take to land at the
+  slowest automatic-move speed.
+- **Skipping and reduced motion.** A tap or a key press ends every flight at
+  once and opens the dialog. The key or tap also does what it would have
+  done, such as N for a new deal. With reduced motion, there is no animation
+  and the dialog opens at once. The celebration is under 5 seconds and can be
+  skipped, so it needs no pause control (WCAG 2.2.2).
+- **After the dialog.** **New deal** builds a new board, as before. **Close**
+  cancels the flights, which puts the cards back on their piles. A new deal
+  started during the celebration cancels the flights, and the old win's
+  dialog doesn't open.
+
 ## Automatic-move speed applies to automatic moves only
 
 **Speed of automatic moves** in Settings slows the cards that move by

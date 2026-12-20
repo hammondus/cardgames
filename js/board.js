@@ -12,6 +12,7 @@
 // underneath.
 
 import { SUIT_SYMBOL, RANK_LABEL, rank, suit, isRed, cardName } from './cards.js';
+import { flightPath, launchOrder } from './celebrate.js';
 
 const CARD_RATIO = 1.4; // height / width
 const PITCH = 1.14; // column spacing, in card widths
@@ -36,6 +37,10 @@ const TOUCH_FAN_PX = 32;
 const SMALL_CARD_PX = 60;
 const SMALL_INDEX_PX = 18;
 const coarsePointer = matchMedia('(pointer: coarse)');
+// When a deal is won, the cards leave over this long, but at most this far
+// apart, so 52 or 104 cards take about the same time to go.
+const LAUNCH_SPREAD_MS = 1300;
+const MAX_LAUNCH_GAP_MS = 60;
 
 export class Board {
   #root;
@@ -54,6 +59,7 @@ export class Board {
   #press = null;
   #lastClick = null; // { pile, index, time } of the last click that didn't drag
   #hintTimer = 0;
+  #flights = []; // the cards' animations off the table after a win
 
   constructor(root, handlers) {
     this.#root = root;
@@ -79,6 +85,7 @@ export class Board {
     this.#game = game;
     this.#selection = null;
     this.#press = null;
+    this.#cancelFlights();
     this.#cards.clear();
     this.#where.clear();
     // A render writes the extents of this game's piles only. Entries left
@@ -199,6 +206,45 @@ export class Board {
     clearTimeout(this.#hintTimer);
     for (const el of this.#root.querySelectorAll('.hinted')) el.classList.remove('hinted');
     for (const el of this.#focus) el.classList.remove('hint-to');
+  }
+
+  // ----- Winning ---------------------------------------------------------------
+
+  // Throw every card off the table, one at a time from the top of each pile,
+  // and resolve when the last one has gone. A tap or a key press ends every
+  // flight at once. The cards stay off the table until landCards().
+  async flyAway() {
+    const order = launchOrder(this.#state.piles.map((p) => p.cards)).map((id) => this.#cards.get(id));
+    const bounds = { W: this.#m.W, H: this.#m.H, h: this.#m.h };
+    const gap = Math.min(MAX_LAUNCH_GAP_MS, LAUNCH_SPREAD_MS / Math.max(1, order.length));
+    this.#flights = order.map((el, i) => {
+      const { keyframes, duration } = flightPath(parseTranslate(el), bounds);
+      // Each card stays above the ones still waiting to leave.
+      el.style.zIndex = 1000 + order.length - i;
+      return el.animate(keyframes, { duration, delay: i * gap, fill: 'forwards' });
+    });
+    // Listen while the cards fly. The key or tap also does whatever it would
+    // have done, such as N for a new deal.
+    const listening = new AbortController();
+    const skip = () => {
+      for (const f of this.#flights) f.finish();
+    };
+    window.addEventListener('keydown', skip, { capture: true, signal: listening.signal });
+    window.addEventListener('pointerdown', skip, { capture: true, signal: listening.signal });
+    // A new deal cancels the flights, which rejects their promises.
+    await Promise.allSettled(this.#flights.map((f) => f.finished));
+    listening.abort();
+  }
+
+  // Put the cards back on their piles after flyAway().
+  landCards() {
+    this.#cancelFlights();
+    if (this.#state) this.render(this.#state, { instant: true });
+  }
+
+  #cancelFlights() {
+    for (const f of this.#flights) f.cancel();
+    this.#flights = [];
   }
 
   // ----- Layout ---------------------------------------------------------------
