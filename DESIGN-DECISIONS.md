@@ -578,9 +578,10 @@ it after a release.
 ## Hosting
 
 The site is to run at <https://cards.hammond.zone/> on the usual linux/arm64
-server, behind Nginx Proxy Manager, which terminates TLS. As of 2026-12-05,
-it isn't hosted yet, and the Docker image hasn't been built. This follows the
-house standard for static sites: nitro on distroless.
+server, behind Nginx Proxy Manager, which terminates TLS. As of 2026-12-20,
+the image builds and passes a local check of its headers and health check, but
+the site isn't hosted yet. This follows the house standard for static sites:
+nitro on distroless.
 
 - The `Dockerfile` installs a pinned nitro release and runs `make release` in
   the build stage, so the deployed site is built the same way as a local
@@ -590,3 +591,7 @@ house standard for static sites: nitro on distroless.
   for changes on its own, and the service worker caches by release.
 - The container joins the shared `blobbyboo` network and publishes no ports,
   as sudoku does.
+- The proxy host has **Cache Assets** off. That option caches `.js`, `.css`,
+  and image files in the proxy and overrides the site's `Cache-Control`. The
+  site depends on every file revalidating: `sw.js` decides when a release
+  reaches the player, and the modules import each other by plain URL.

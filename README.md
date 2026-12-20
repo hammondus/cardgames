@@ -45,6 +45,26 @@ server, and a current Safari, Chrome, or Firefox to play.
 | `make icons` | Renders the PNG icons from `icons/icon.svg` (macOS). |
 | `make deploy` | On the server: pulls, rebuilds the image, and restarts the container. |
 
+## Deploy
+
+The site runs as a Docker container on the server, behind Nginx Proxy Manager,
+which terminates TLS. For why, see **Hosting** in `DESIGN-DECISIONS.md`.
+
+1. If `cards.hammond.zone` has no DNS record, add one that points at the
+   server.
+2. On the server, clone <https://github.com/hammondus/cardgames> and change
+   into its directory.
+3. Run `make deploy`.
+4. In Nginx Proxy Manager, add a proxy host for `cards.hammond.zone` that
+   forwards to `cardgames` on port `8080` over `http`. Request an SSL
+   certificate, and turn on **Force SSL**.
+5. In the same proxy host, leave **Cache Assets** off. That option makes the
+   proxy cache `.js`, `.css`, and image files and replace the site's
+   `Cache-Control`, so players could get a stale `sw.js` or a mix of old and
+   new modules.
+
+To release a change, push it to GitHub, then run `make deploy` on the server.
+
 ## Layout
 
 | Path | Contents |
