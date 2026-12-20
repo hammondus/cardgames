@@ -577,11 +577,10 @@ it after a release.
 
 ## Hosting
 
-The site is to run at <https://cards.hammond.zone/> on the usual linux/arm64
-server, behind Nginx Proxy Manager, which terminates TLS. As of 2026-12-20,
-the image builds and passes a local check of its headers and health check, but
-the site isn't hosted yet. This follows the house standard for static sites:
-nitro on distroless.
+The site runs at <https://cards.hammond.zone/> on the usual linux/arm64
+server, behind Nginx Proxy Manager, which terminates TLS. It went live on
+2026-12-20. This follows the house standard for static sites: nitro on
+distroless.
 
 - The `Dockerfile` installs a pinned nitro release and runs `make release` in
   the build stage, so the deployed site is built the same way as a local

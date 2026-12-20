@@ -8,7 +8,7 @@ no dependencies. The game installs as an app and plays offline.
 
 ## Play on an iPad
 
-The site isn't hosted yet. Once it is:
+To install the game as an app:
 
 1. In Safari, open <https://cards.hammond.zone/>.
 2. Tap **Share**, then **Add to Home Screen**.
