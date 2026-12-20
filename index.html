@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- viewport-fit=cover draws under the status bar and home indicator; the
-       stylesheet pads the toolbar and status line by the safe-area insets. -->
+  <!-- viewport-fit=cover draws under the home indicator, and beside the
+       notch on a phone on its side; the stylesheet pads the toolbar and status
+       line by the safe-area insets. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>Solitaire</title>
@@ -11,7 +12,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Solitaire">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- An opaque status bar: the Home Screen app starts below it. Drawing under
+       it (black-translucent) blurred the toolbar and left the window short of
+       the screen. iOS reads this when the icon is added, so a change needs the
+       app removed from the Home Screen and added again. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -59,10 +64,12 @@
   </main>
 
   <footer class="status">
-    <span id="deal-number"></span>
-    <span id="score"></span>
-    <span id="moves"></span>
-    <span id="clock"></span>
+    <span class="counts">
+      <span id="deal-number"></span>
+      <span id="score"></span>
+      <span id="moves"></span>
+      <span id="clock"></span>
+    </span>
     <p id="message" class="message" aria-live="polite"></p>
     <p id="update" class="update" hidden>
       A new version is ready.

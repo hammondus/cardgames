@@ -21,6 +21,10 @@ connection. When a new release is out, the status line shows
 The app on the Home Screen keeps its own saved game and statistics, separate
 from Safari's.
 
+If you added the app before 2026-12-20, remove it from the Home Screen and add
+it again. iOS reads how the app draws around the status bar only when the app
+is added. Removing the app deletes its saved game and statistics.
+
 ## Play on this machine
 
 To play on this machine, run:

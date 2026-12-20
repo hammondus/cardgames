@@ -489,10 +489,10 @@ smaller cards with room for long piles.
   long for the table squeezes its face-down cards first, to a sliver each,
   because nobody picks a face-down card. Its face-up cards squeeze only after
   that.
-- **Safe areas.** The page draws under the status bar and the home indicator
-  (`viewport-fit=cover`, `black-translucent` status bar). The toolbar and
-  status line are padded by the safe-area insets, so the toolbar colour runs
-  behind the status bar.
+- **Safe areas.** The page draws under the home indicator, and beside the
+  notch on a phone on its side (`viewport-fit=cover`). The toolbar and status
+  line are padded by the safe-area insets. The status bar is opaque: see
+  **The status bar is opaque** under **Phones**.
 - **No accidental gestures.** `touch-action: manipulation` stops double-tap
   zoom, which would also delay every tap. The board keeps
   `touch-action: none`. Safari's long-press menu is off on the board, and
@@ -532,11 +532,19 @@ Thieves (11) overflowed too. The games with 7 or 8 columns already fit, at
 - **Spider's foundations overlap.** Spider's eight foundations sit beside the
   stock, each 0.64 of a column from the last. A foundation holds a finished
   suit, and only its king's corner needs to show.
-- **A floor on the corner index and the row gap.** The card's corner index is
-  at least 12 px, which on a 47 px card is a quarter larger than its usual
-  fifth of the card width. The gap between rows is at least 22 px, so the
-  count under a stock doesn't overlap the row below. Neither changes cards
-  60 px or wider.
+- **Small cards get a larger index and a simpler face.** The corner index is
+  usually a fifth of the card's width, which is 9 px on a 47 px card. On cards
+  under 60 px wide, which in practice means a phone, the index is 18 px. The
+  first try, a 12 px floor, was legible but still small on the phone. At
+  18 px, the two indexes and the centre symbol don't fit on the card, so the
+  foot index goes and the centre symbol sits below the top index. A fanned
+  pile shows only the top of each card, so the foot index added little.
+  Face-up cards in a pile are always at least the index's height apart.
+  Larger cards keep the usual face: an 18 px floor on all cards would also
+  have changed the iPad mini's 74 px cards.
+- **A floor on the row gap.** The gap between rows is at least 22 px, so the
+  count under a stock doesn't overlap the row below. This changes only cards
+  under about 75 px wide.
 - **A one-row toolbar.** Below 600 px wide, or 500 px high, **New deal**,
   **Restart**, **Redo**, and **Rules** move into **Menu**, and the toolbar
   keeps the game list, **Undo**, **Hint**, and **Menu** on one row. The play
@@ -545,25 +553,39 @@ Thieves (11) overflowed too. The games with 7 or 8 columns already fit, at
   mini held upright (744 px) keeps the full toolbar on two rows, for the
   reasons in the toolbar notes above. A phone on its side is about 850 px
   wide but short, so the height test gives it the one-row toolbar.
-- **The message line.** On a phone held upright, the status message has a line
-  of its own, kept even when it is empty. Otherwise the board would change
-  height each time a message came or went.
-- **The game list is drawn by the page.** In the Home Screen app on a recent
-  iOS, the native list drew blurred. With `appearance: none` the page draws
-  it, with its own arrow, like the buttons beside it. Tapping it still opens
-  the system's own list. `appearance: base-select` would also restyle that
-  list, but would replace the iOS picker wheel with a web-drawn menu.
-- **The body is fixed to the window's edges.** In the Home Screen app with a
-  translucent status bar, iOS made `100dvh` shorter than the screen by about
-  the status bar's height, which left an empty band below the status line.
-  The body now uses `position: fixed; inset: 0`, so its size comes from the
-  window's edges, not from a viewport unit.
+- **Messages share the counts' line.** On a phone held upright, the deal,
+  score, moves, and time take one line, and a message shows in their place
+  until `main.js` clears it, 4 seconds later. The update notice takes the
+  same place and wins over both. The stylesheet does this with `:has()`, so
+  no script decides what shows. A first version reserved a second line for
+  messages; it was empty most of the time and made the status line too tall.
+  A message too long for one line still grows the status line, and the board
+  with it, until the message clears.
+- **The status bar is opaque.** The Home Screen app first drew under the
+  status bar (`black-translucent`). On a recent iOS, that blurred the upper
+  half of the toolbar, and the window was shorter than the screen by the top
+  safe-area inset (59 points on an iPhone 15), which left an empty band below
+  the status line. WebKit bug reports describe both: iOS blurs content under
+  the status bar, and with `black-translucent` it can size the window short by
+  that inset ([313800](https://bugs.webkit.org/show_bug.cgi?id=313800),
+  [336512](https://bugs.webkit.org/show_bug.cgi?id=336512)). With
+  `apple-mobile-web-app-status-bar-style` set to `black`, the app starts below
+  the status bar. iOS reads this setting when the icon is added to the Home
+  Screen, so the app has to be removed and added again to pick it up
+  ([316008](https://bugs.webkit.org/show_bug.cgi?id=316008)).
+- **Two wrong fixes, undone.** Before the screenshots showed that the blur
+  followed the screen position, I took it for a fault of the native game
+  list and drew the list with `appearance: none`. The blur was in the status
+  bar's zone, where only the list sat at the time, so the list is native
+  again. I also took the empty band for a `100dvh` fault and sized the body
+  with `position: fixed; inset: 0`. That alone didn't remove the band. The
+  body keeps it, because the same bug reports say viewport units can be wrong
+  in a Home Screen app.
 
-As of 2026-12-20, the layouts and toolbar were checked in Safari on the iOS
-17.5 simulator (iPhone 15, 393 points wide) and in Chrome frames of phone
-size. The blurred game list and the empty band appear only in the Home Screen
-app on a newer iOS, which this machine can't run, so those two fixes are
-unconfirmed until they are checked on a phone.
+As of 2026-12-20, the layouts, toolbar, and status line were checked in Safari
+on the iOS 17.5 simulator (iPhone 15, 393 points wide) and in Chrome frames of
+phone size. The status bar change can only be checked in the Home Screen app
+on a newer iOS, which this machine can't run.
 
 ## Offline play
 

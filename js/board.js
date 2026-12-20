@@ -30,6 +30,11 @@ const DOUBLE_CLICK_MS = 450;
 // apart, so a fingertip can pick one from the middle of a run. On a tablet
 // held upright, a quarter of a card's height is under 20 px.
 const TOUCH_FAN_PX = 32;
+// The card's corner index is a fifth of its width. On cards narrower than
+// SMALL_CARD_PX, as on a phone, a fifth is under 12 px, so the index is
+// SMALL_INDEX_PX instead and the face is simplified: see .small-cards in CSS.
+const SMALL_CARD_PX = 60;
+const SMALL_INDEX_PX = 18;
 const coarsePointer = matchMedia('(pointer: coarse)');
 
 export class Board {
@@ -226,9 +231,13 @@ export class Board {
     const bandsTop = pad + rows * (h + rowGap);
     const bandH = bands > 0 ? (H - bandsTop) / bands : 0;
     const bandTop = (b) => bandsTop + b * bandH;
+    const small = w < SMALL_CARD_PX;
+    const index = small ? SMALL_INDEX_PX : Math.round(w * 0.2);
     this.#root.style.setProperty('--card-w', `${w}px`);
+    this.#root.style.setProperty('--index-size', `${index}px`);
+    this.#root.classList.toggle('small-cards', small);
     return {
-      w, h, pitch, pad, W, H,
+      w, h, pitch, pad, W, H, index,
       x: (col) => Math.round(left + col * pitch),
       // Where a pile's first card sits.
       top: (spec) => Math.round(spec.band === undefined ? pad + spec.y * (h + rowGap) : bandTop(spec.band)),
@@ -249,7 +258,8 @@ export class Board {
       const down = pile.down;
       const upGaps = Math.max(0, n - down - 1);
       let downStep = m.h * 0.1;
-      let upStep = Math.max(m.h * 0.24, coarsePointer.matches ? TOUCH_FAN_PX : 0);
+      // Far enough apart to show each card's index in full.
+      let upStep = Math.max(m.h * 0.24, coarsePointer.matches ? TOUCH_FAN_PX : 0, m.index + 4);
       const room = Math.max(0, m.bottom(spec) - y0 - m.h);
       if (down * downStep + upGaps * upStep > room) {
         // Squeeze the face-down cards first, to a sliver each: nobody picks

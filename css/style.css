@@ -34,9 +34,9 @@
 
 * { box-sizing: border-box; }
 
-/* The body fills the window by its edges, not by 100dvh. In a Home Screen
- * app with a translucent status bar, iOS made 100dvh shorter than the screen
- * by about the status bar's height, which left an empty band at the bottom. */
+/* The body fills the window by its edges, not by 100dvh. WebKit bug reports
+ * say iOS Home Screen apps can get viewport units wrong, depending on the
+ * status bar setting the icon was added with. */
 body {
   position: fixed;
   inset: 0;
@@ -144,16 +144,9 @@ button, select, input {
 
 .menu button:active { background: #2f5268; }
 
-/* The picker is drawn by the page, like the buttons beside it, with its own
- * arrow. iOS drew the native control blurred in the Home Screen app. Tapping
- * it still opens the system's own list. */
 .game-pick select {
-  appearance: none;
-  padding-inline-end: 2rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  background: #1d3647 no-repeat right 0.625rem center / 0.75rem
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23dde7ee' stroke-width='1.6'/%3E%3C/svg%3E");
+  background: #1d3647;
 }
 
 /* ----- Phones -----
@@ -215,6 +208,10 @@ button, select, input {
   font-variant-numeric: tabular-nums;
 }
 
+/* The counts group exists for phones, where it shares a line with the
+ * message. Elsewhere its children lay out as if it weren't there. */
+.counts { display: contents; }
+
 .message {
   margin: 0 0 0 auto;
   color: var(--ink);
@@ -225,16 +222,25 @@ button, select, input {
   color: var(--ink);
 }
 
-/* On a phone held upright, the message takes a line of its own, kept even
- * when it is empty, so the board's height doesn't change each time a message
- * comes and goes. A phone on its side has room for it beside the counts. */
+/* On a phone held upright, the counts, the message, and the update notice
+ * share one line. A message shows in place of the counts until main.js
+ * clears it, and the update notice in place of both. The board then keeps its
+ * height as messages come and go, unless a message needs two lines. A phone on
+ * its side has room for the message beside the counts. */
 @media (width < 600px) {
-  .status { gap: 0 0.75rem; }
+  .status { display: grid; }
+  .status > * { grid-area: 1 / 1; }
 
-  .message {
-    flex-basis: 100%;
-    min-height: 1lh;
-    margin: 0;
+  .counts {
+    display: flex;
+    gap: 0 0.75rem;
+  }
+
+  .message { margin: 0; }
+
+  .status:has(.message:not(:empty)) .counts,
+  .status:has(.update:not([hidden])) :is(.counts, .message) {
+    visibility: hidden;
   }
 }
 
@@ -315,9 +321,9 @@ button, select, input {
   position: absolute;
   top: calc(var(--card-w) * 0.04);
   left: calc(var(--card-w) * 0.07);
-  /* At least 12 px, so the index stays legible on a phone's small cards. A
-   * fanned pile shows little more than this line of each card. */
-  font-size: max(calc(var(--card-w) * 0.2), 12px);
+  /* board.js sets --index-size: a fifth of the card's width, or 18 px on
+   * small cards, as on a phone. */
+  font-size: var(--index-size);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -344,6 +350,14 @@ button, select, input {
   font-size: calc(var(--card-w) * 0.62);
   font-weight: 600;
 }
+
+/* On cards under 60 px wide, as on a phone, board.js enlarges the index past
+ * its share of the card, and the two indexes and the centre symbol no longer
+ * fit. A
+ * fanned pile shows only the top of each card, so the foot index goes, and
+ * the centre symbol sits in the space below the top index. */
+.small-cards .index.foot { display: none; }
+.small-cards .center { inset: calc(var(--index-size) + var(--card-w) * 0.04) 0 0; }
 
 /* Face-down: the back, and no face. */
 .card.down {

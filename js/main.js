@@ -333,7 +333,7 @@ function say(text) {
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => {
     msg.textContent = '';
-  }, 6000);
+  }, 4000);
 }
 
 // ----- Saving ------------------------------------------------------------------------
