@@ -74,6 +74,10 @@ export class Board {
     this.#press = null;
     this.#cards.clear();
     this.#where.clear();
+    // A render writes the extents of this game's piles only. Entries left
+    // from a game with more piles made the drop search ask the rules about
+    // piles that don't exist, which threw on every drag.
+    this.#extents = [];
     const slots = game.layout.piles.map((spec, p) => {
       const el = document.createElement('div');
       el.className = `slot ${spec.kind}`;
