@@ -10,6 +10,7 @@ import { WINNABLE } from './winnable.js';
 import { randomSeed, cardName, MAX_SEED } from './cards.js';
 import { setUpMenu } from './menu.js';
 import { setUpOffline } from './offline.js';
+import { setUpSound, setSound, playSound } from './sound.js';
 
 const SAVE_KEY = 'cardgames.current.v1';
 const SETTINGS_KEY = 'cardgames.settings.v1';
@@ -28,6 +29,10 @@ const AUTO_SPEEDS = {
   slow: { flyMs: 500, gapMs: 60 },
 };
 
+// When a card's sound plays, as a share of its flight. Cards slow down as they
+// arrive, so at this point a card already looks as if it has landed.
+const LANDED = 0.6;
+
 const $ = (id) => document.getElementById(id);
 
 const settings = {
@@ -35,6 +40,7 @@ const settings = {
   autoFoundation: true,
   winnableOnly: false,
   autoSpeed: 'fast',
+  sound: false,
   ...readJSON(SETTINGS_KEY),
 };
 if (!Object.hasOwn(AUTO_SPEEDS, settings.autoSpeed)) settings.autoSpeed = 'fast';
@@ -53,6 +59,7 @@ const board = new Board($('board'), {
   onStock: () => dealFromStock(),
   onAutoMove: (p, i) => autoMove(p, i),
   announce: (text) => say(text),
+  refuse: (text) => refuse(text),
 });
 
 // ----- Starting and ending deals ------------------------------------------------
@@ -111,7 +118,7 @@ async function play(move) {
   const states = session.play(move);
   if (!states) {
     console.warn('Move rejected:', move);
-    say("That move isn't allowed.");
+    refuse("That move isn't allowed.");
     board.render(session.state);
     return;
   }
@@ -121,7 +128,7 @@ async function play(move) {
     clock.since = performance.now();
   }
   say(describeMove(before, move, states.length - 1));
-  await animate(states, 1);
+  await animate(states, 1, moveSound(move));
   afterChange();
 }
 
@@ -131,22 +138,30 @@ function dealFromStock() {
   const move = game.stockMove(state);
   const refusal = game.stockRefusal?.(state);
   if (move) play(move);
-  else if (refusal) say(refusal);
-  else if (game.redeals === 0) say('The stock is empty. This game has no redeal.');
-  else if (state.piles[game.waste].cards.length === 0) say('The stock and the waste are empty.');
-  else say('The stock is empty, and no redeals are left.');
+  else if (refusal) refuse(refusal);
+  else if (game.redeals === 0) refuse('The stock is empty. This game has no redeal.');
+  else if (state.piles[game.waste].cards.length === 0) refuse('The stock and the waste are empty.');
+  else refuse('The stock is empty, and no redeals are left.');
 }
 
 function autoMove(p, index) {
   const move = session.preferredMove(p, index);
   if (move) play(move);
-  else say('Those cards have nowhere to go.');
+  else refuse('Those cards have nowhere to go.');
+}
+
+function moveSound(move) {
+  const { game } = session;
+  if (move.to === game.stock) return 'redeal';
+  if (move.from === game.stock) return 'slide';
+  return game.layout.piles[move.to].kind === 'foundation' ? 'foundation' : 'place';
 }
 
 // Show each state in turn. The states from index `autoFrom` on are automatic
 // moves, paced by the speed setting. The player's own move always takes
-// FLY_MS, so a slow setting doesn't make the game feel sluggish to play.
-async function animate(states, autoFrom) {
+// FLY_MS, so a slow setting doesn't make the game feel sluggish to play. It
+// makes `sound`; automatic moves all go to a foundation.
+async function animate(states, autoFrom, sound) {
   busy = true;
   const speed = AUTO_SPEEDS[settings.autoSpeed];
   let flyMs = FLY_MS; // how long the previous card takes to land
@@ -156,6 +171,9 @@ async function animate(states, autoFrom) {
     }
     flyMs = i >= autoFrom ? speed.flyMs : FLY_MS;
     board.render(state, { flyMs });
+    const name = i >= autoFrom ? 'foundation' : sound;
+    const lands = name === 'foundation' || name === 'place';
+    playSound(name, lands && !reducedMotion.matches ? LANDED * flyMs : 0);
   }
   busy = false;
 }
@@ -163,6 +181,7 @@ async function animate(states, autoFrom) {
 function undo() {
   if (busy || session.isWon || !session.undo()) return;
   board.render(session.state);
+  playSound('slide');
   say('Undone.');
   afterChange();
 }
@@ -170,6 +189,7 @@ function undo() {
 function redo() {
   if (busy || !session.redo()) return;
   board.render(session.state);
+  playSound('slide');
   say('Redone.');
   afterChange();
 }
@@ -229,10 +249,16 @@ async function afterChange() {
 // The cards fly off the table, then the win dialog opens. With reduced
 // motion, the dialog opens at once.
 async function celebrate(won) {
-  if (reducedMotion.matches) return;
+  if (reducedMotion.matches) {
+    playSound('won');
+    return;
+  }
   busy = true;
   await new Promise((r) => setTimeout(r, SETTLE_MS));
-  if (session === won) await board.flyAway();
+  if (session === won) {
+    playSound('won');
+    await board.flyAway();
+  }
   busy = false;
 }
 
@@ -247,6 +273,7 @@ function checkDead() {
   say(`${reason} Undo, or start a new deal.`);
   if (deadReported) return;
   deadReported = true;
+  playSound('dead');
   $('dead-reason').textContent = reason;
   $('dead-dialog').showModal();
 }
@@ -352,6 +379,12 @@ function say(text) {
   }, 4000);
 }
 
+// Say why something can't be done, with a sound.
+function refuse(text) {
+  playSound('refused');
+  say(text);
+}
+
 // ----- Saving ------------------------------------------------------------------------
 
 function save() {
@@ -399,10 +432,13 @@ function setUp() {
   const auto = $('auto-foundation');
   const speed = $('auto-speed');
   const winnable = $('winnable-only');
+  const sound = $('sound');
   auto.checked = settings.autoFoundation;
   speed.value = settings.autoSpeed;
   speed.disabled = !auto.checked;
   winnable.checked = settings.winnableOnly;
+  sound.checked = settings.sound;
+  setUpSound(settings.sound);
   // The games the solver can't prove deals for, which deal any deal.
   const missing = GAMES.filter((g) => !WINNABLE[g.id]?.length).map((g) => g.name);
   if (missing.length > 0) {
@@ -430,6 +466,13 @@ function setUp() {
   winnable.addEventListener('change', () => {
     settings.winnableOnly = winnable.checked;
     saveSettings();
+  });
+
+  sound.addEventListener('change', () => {
+    settings.sound = sound.checked;
+    saveSettings();
+    setSound(sound.checked);
+    playSound('foundation'); // a sample, to set the volume by
   });
 
   // The invoker buttons fire `command` on the dialog before it opens.

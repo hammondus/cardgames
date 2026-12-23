@@ -576,7 +576,7 @@ export class Board {
       this.#select(pile, index);
       return;
     }
-    if (sel) this.#h.announce("Those cards can't go there.");
+    if (sel) this.#h.refuse("Those cards can't go there.");
     this.clearSelection();
   }
 
@@ -601,7 +601,7 @@ export class Board {
         this.clearSelection();
         this.#h.onMove({ from: sel.pile, index: sel.index, to: pile });
       } else {
-        this.#h.announce("Those cards can't go there.");
+        this.#h.refuse("Those cards can't go there.");
       }
       return;
     }
@@ -611,7 +611,7 @@ export class Board {
       return;
     }
     if (cards.length > 0 && this.#h.canLift(pile, cards.length - 1)) this.#select(pile, cards.length - 1);
-    else this.#h.announce('Nothing to pick up here.');
+    else this.#h.refuse('Nothing to pick up here.');
   }
 
   #onKeyDown(e) {

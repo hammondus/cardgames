@@ -36,7 +36,8 @@ make run
 Then open <http://127.0.0.1:8080/>. The page needs Go to build the local
 server, and a current Safari, Chrome, or Firefox to play.
 
-**Rules** in the toolbar explains each game and the controls.
+**Rules** in the toolbar explains each game and the controls. To turn on sound
+effects, open **Menu**, then **Settings**.
 
 ## Develop
 
@@ -85,6 +86,7 @@ To release a change, push it to GitHub, then run `make deploy` on the server.
 | `js/main.js` | The toolbar, dialogs, status line, and settings. |
 | `js/solver.js` | The search that proves deals winnable. |
 | `js/celebrate.js` | The paths the cards take off the table when you win. |
+| `js/sound.js` | The sound effects: how each one is generated, and playing them. |
 | `tools/` | The local server, the service-worker stamp, and the winnable-deal generator. |
 | `Dockerfile`, `compose.yaml` | The deployed site: nitro on distroless, behind Nginx Proxy Manager. |
 | `test/` | Tests: `games.test.js` runs on every game, and each game added later has its own file of rule tests. |

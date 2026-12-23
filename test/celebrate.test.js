@@ -4,18 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { flightPath, launchOrder } from '../js/celebrate.js';
+import { sequence } from './helpers.js';
 
 const board = { W: 400, H: 600, h: 100 };
 const xy = (frame) => frame.translate.split(' ').map(parseFloat);
-
-// A seeded sequence, so each run checks the same spread of flights.
-function sequence(seed) {
-  let s = seed;
-  return () => {
-    s = (s * 1103515245 + 12345) % 2 ** 31;
-    return s / 2 ** 31;
-  };
-}
 
 test('a flight starts where the card is and ends a fifth of a card below the board', () => {
   const rand = sequence(1);

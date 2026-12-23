@@ -458,6 +458,36 @@ board. The win dialog opens when the last card has gone.
   started during the celebration cancels the flights, and the old win's
   dialog doesn't open.
 
+## Sound effects are generated, and off by default
+
+**Sound effects** in Settings turns on sounds for cards landing, foundations,
+deals, redeals, undo and redo, refused moves, a win, and a dead game.
+
+- **Generated, not recorded.** `js/sound.js` works out each sound from noise
+  and sine waves. Recordings would sound more like real cards, but they add
+  binary files and licences to track. As with the win celebration, the
+  arithmetic has no access to the page, so the Node tests check that no sound
+  clips, or starts or ends with a click.
+- **Off by default.** A game that was silent doesn't start to make noise after
+  an update. There is no volume slider: the device has one. Turning the
+  setting on plays a sample.
+- **Timing.** A landing sound plays 60% of the way through the card's flight.
+  Cards slow down as they arrive, so a sound at the end of the flight seems
+  late. Card sounds vary a little in pitch and level, because a run of
+  automatic moves repeats one sound every 110 ms at **Fast**.
+- **Starting audio.** Browsers start audio only from a tap or a key press, and
+  iOS can stop it again, for example for a phone call. Every tap therefore
+  checks that audio is running. A sound held back for more than 300 ms is
+  dropped, so held sounds don't all play at once. Audio stops while the page
+  is hidden, to save power.
+- **Ambient audio.** Where the browser has the Audio Session API, the game asks
+  for the `ambient` type. It mixes with music from other apps instead of
+  stopping it, and the silent switch mutes it.
+- **A cancelled drag is silent.** The board can't tell cards dropped on the
+  wrong pile from cards put back on purpose, so neither makes a sound.
+- **Reduced motion doesn't affect sound.** It is a setting about movement. With
+  no flight to wait for, sounds play at once.
+
 ## Automatic-move speed applies to automatic moves only
 
 **Speed of automatic moves** in Settings slows the cards that move by

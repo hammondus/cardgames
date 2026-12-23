@@ -14,3 +14,13 @@ export const piles = (specs) => ({
 
 // Thirteen cards of one suit, ace to king.
 export const suitRun = (s) => Array.from({ length: 13 }, (_, i) => c(s, i + 1));
+
+// Numbers in [0, 1) from a seed, in place of Math.random, so each run of a test
+// checks the same values.
+export function sequence(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) % 2 ** 31;
+    return s / 2 ** 31;
+  };
+}
